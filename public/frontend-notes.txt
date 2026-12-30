@@ -1,9 +1,10 @@
-## Frontend demonstration
+ReliefSync — demonstration and AI disclosure
 
-Run `npm ci` and `npm run dev` from the repository root. Open the local URL printed by Vite. Run `npm run build` for production, `npm run lint` for static checks and `node --test src/data.test.js` for allocation checks.
+This browser demo uses synthetic village needs, organization inventories, map coordinates and requests. The recommendation is a fixed example that moves 30 food kits. Inputs and requests are stored in this browser. Delivered outcomes and cross-organization synchronization require backend integration.
 
-All organizations, needs, stocks, locations and recommendations in this demonstration are synthetic. Edits and partnership requests persist in this browser. The optimization fixture redistributes 30 food kits and is available only for the original dataset. Live Supabase persistence, cross-organization requests and the allocation engine require the team leader's API contract. Compare inventory and demand within a resource category. Coverage caps allocations at each village's demand.
+The team supplied the problem definition and starter repository. OpenAI Codex generated frontend components, styles, fixtures, metric tests and setup notes and assisted Member 2 with QA and documentation. Team contributions and test evidence are documented in the repository.
 
-### AI assistance and dependencies
+The app uses React, Vite, Tailwind CSS, Lucide React, Leaflet, React Leaflet, OpenStreetMap tiles and Recharts. See package-lock.json for versions. The demo can run without credentials.
 
-i-c-c-c generated the frontend components, synthetic fixtures, styles, metric tests and setup notes from the team's ReliefSync brief. The team supplied the project definition and repository starter. React and Vite provide the app and build tooling. Tailwind CSS provides styling utilities, Lucide React supplies icons, Leaflet and React Leaflet display OpenStreetMap tiles, and Recharts renders the comparison charts. Browser storage holds demo edits. See package-lock.json for dependency versions.
+Repository and submission-stage QA:
+https://github.com/Toufiqul-27/reliefsync/tree/docs/qa

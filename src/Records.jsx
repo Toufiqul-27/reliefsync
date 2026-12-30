@@ -12,6 +12,7 @@ export default function Records({ needs = false, data, save }) {
       (category === "All" || r.type === category) &&
       r.owner.toLowerCase().includes(query.toLowerCase()),
   );
+  const duplicate = draft && data[key].some(row => row.id !== draft.id && row.owner === draft.owner && row.type === draft.type);
   const field = (k, value) => edit({ ...draft, [k]: value });
   const select = (label, k, values) => (
     <label>
@@ -25,6 +26,7 @@ export default function Records({ needs = false, data, save }) {
   );
   function submit(e) {
     e.preventDefault();
+    if (duplicate) return;
     const item = {
       ...draft,
       id: draft.id || crypto.randomUUID(),
@@ -119,7 +121,8 @@ export default function Records({ needs = false, data, save }) {
                 </>
               )}
             </div>
-            <button>Save record</button>{" "}
+            <p role="status">{duplicate ? "This owner already has a record for this resource. Edit the existing row or select a different combination." : ""}</p>
+            <button disabled={Boolean(duplicate)}>Save record</button>{" "}
             <button type="button" className="quiet" onClick={() => edit(null)}>
               Cancel
             </button>
