@@ -6,4 +6,4 @@ All organizations, needs, stocks, locations and recommendations in this demonstr
 
 ### AI assistance and dependencies
 
-OpenAI Codex generated the frontend components, synthetic fixtures, styles, metric tests and setup notes from the team's ReliefSync brief. The team supplied the project definition and repository starter. React and Vite provide the app and build tooling. Tailwind CSS provides styling utilities, Lucide React supplies icons, Leaflet and React Leaflet display OpenStreetMap tiles, and Recharts renders the comparison charts. Browser storage holds demo edits. See package-lock.json for dependency versions.
+i-c-c-c generated the frontend components, synthetic fixtures, styles, metric tests and setup notes from the team's ReliefSync brief. The team supplied the project definition and repository starter. React and Vite provide the app and build tooling. Tailwind CSS provides styling utilities, Lucide React supplies icons, Leaflet and React Leaflet display OpenStreetMap tiles, and Recharts renders the comparison charts. Browser storage holds demo edits. See package-lock.json for dependency versions.
