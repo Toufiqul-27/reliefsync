@@ -1,8 +1,3 @@
-// The publishable key is deliberately public: RLS allows only fictional demo rows
-// and anonymous writes are denied. Never use a secret or service-role key here.
-const demoUrl = "https://frdxxmledqffstchjcxx.supabase.co";
-const demoKey = "sb_publishable_ZrMQgkB1PEc6Ac6wRiyY7g_OBDHHtBo";
-
 export function normalizeDemo({
   organizations,
   villages,
@@ -87,8 +82,9 @@ export async function fetchDemo({
       "Set both Supabase public environment variables or neither.",
     );
   }
-  const url = (configuredUrl || demoUrl).replace(/\/$/, "");
-  const apiKey = configuredKey || demoKey;
+  if (!configuredUrl) throw new Error("No demo endpoint configured");
+  const url = configuredUrl.replace(/\/$/, "");
+  const apiKey = configuredKey;
   if (!url.startsWith("https://") || !apiKey.startsWith("sb_publishable_")) {
     throw new Error("An HTTPS URL and publishable key are required.");
   }

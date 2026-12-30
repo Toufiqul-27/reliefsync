@@ -21,6 +21,8 @@ aside {
   padding: 32px 16px;
   display: flex;
   flex-direction: column;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   z-index: 1001;
 }
 .brand {
@@ -170,6 +172,7 @@ section {
   margin: 16px 0;
 }
 .metrics strong {
+  font-variant-numeric: tabular-nums;
   display: block;
   font-size: 37px;
   letter-spacing: -2px;
@@ -267,7 +270,52 @@ form h3 {
     width: 170px;
   }
 }
+@media screen and (max-width: 480px) {
+  .metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .metrics article, section {
+    padding: 14px;
+  }
+  .metrics strong {
+    font-size: clamp(25px, 7vw, 32px);
+    overflow-wrap: anywhere;
+  }
+  .fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .fields select, .fields input {
+    width: 100%;
+    min-width: 0;
+  }
+  .filters label {
+    width: 100%;
+  }
+  .filters input {
+    flex: 1;
+    min-width: 0;
+  }
+  .sectionhead button, .filters select, form button, td button {
+    min-height: 44px;
+  }
+}
 @media print {
+  .notice {
+    display: none;
+  }
+  .scroll {
+    overflow: visible;
+  }
+  .metrics {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  thead {
+    display: table-header-group;
+  }
+  tr {
+    break-inside: avoid;
+  }
   aside,
   .mobile,
   .topline,
@@ -287,3 +335,4 @@ form h3 {
     padding: 8px 0;
   }
 }
+

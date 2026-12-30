@@ -7,7 +7,7 @@
 3. Judges can edit inventory and village demand in an isolated browser draft. Drafts and local partnership requests persist in localStorage, never in the shared database. Reload demo data restores the baseline with confirmation.
 4. If the public API is unavailable, the UI explicitly displays an offline synthetic fallback. No login or payment is required.
 
-The default project URL and publishable key are intentionally public and restricted by SELECT-only RLS. To use a different demo database, copy `.env.example` to `.env.local` and set both public variables. Do not use a service-role key or a secret key in Vite.
+The deployed app reads the demo through SELECT-only RLS. To enable Supabase in a local build, copy `.env.example` to `.env.local` and set both public variables. Do not use a service-role key or a secret key in Vite.
 
 ## Allocation rules
 
@@ -64,4 +64,5 @@ ChatGPT assisted the team leader in creating the Supabase schema and seed migrat
 - `npm run lint`: passed.
 - `npm run build`: passed.
 - `npm run test:live`: passed using the public read-only API, reading 3 organizations, 4 villages, 4 resources, 4 needs and 3 allocations. Results matched the demonstration table above.
-- Interactive browser QA still requires review on the team's browser or deployed preview. The execution environment's Chromium executable was missing and its official download was unavailable; no browser pass is claimed.
+- Interactive browser QA still requires review on the team's browser or deployed preview. The original core check did not include a browser pass.
+

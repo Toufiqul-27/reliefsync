@@ -9,6 +9,7 @@ export default function Records({ needs = false, data, save }) {
     [query, search] = useState(""),
     [category, filter] = useState("All"),
     [error, setError] = useState("");
+  const duplicate = draft && data[key].some((r) => r.owner === draft.owner && r.type === draft.type && r.id !== draft.id);
   const rows = data[key].filter(
     (r) =>
       (category === "All" || r.type === category) &&
@@ -156,7 +157,8 @@ export default function Records({ needs = false, data, save }) {
               )}
             </div>
             {error && <p role="alert">{error}</p>}
-            <button>Save record</button>{" "}
+            {duplicate && <p role="alert">This owner already has a record for this resource. Edit the existing record.</p>}
+            <button disabled={!!duplicate}>Save record</button>{" "}
             <button type="button" className="quiet" onClick={() => edit(null)}>
               Cancel
             </button>

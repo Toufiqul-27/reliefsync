@@ -60,7 +60,7 @@ test("joins Supabase IDs and preserves allocation provenance", () => {
 test("fetches all five tables using only public row filter and key", async () => {
   const calls = [];
   const result = await fetchDemo({
-    env: {},
+    env: {VITE_SUPABASE_URL:"https://example.com", VITE_SUPABASE_PUBLISHABLE_KEY:"sb_publishable_test"},
     fetchImpl: async (url, options) => {
       const parsed = new URL(url);
       const table = parsed.pathname.split("/").at(-1);
@@ -77,7 +77,7 @@ test("fetches all five tables using only public row filter and key", async () =>
 
 test("failure rejects instead of pretending the connection succeeded", async () => {
   await assert.rejects(
-    fetchDemo({ env: {}, fetchImpl: async () => ({ ok: false, status: 403 }) }),
+    fetchDemo({ env: {VITE_SUPABASE_URL:"https://example.com", VITE_SUPABASE_PUBLISHABLE_KEY:"sb_publishable_test"}, fetchImpl: async () => ({ ok: false, status: 403 }) }),
     /HTTP 403/,
   );
 });

@@ -206,7 +206,7 @@ function App() {
           <br />
           <small>Bangladesh response area</small>
           <br />
-          <a href="./frontend-notes.txt">Demo and AI disclosure ↗</a>
+          <a href="./docs/">Docs & AI disclosure ↗</a>
         </footer>
       </aside>
       <main id="workspace" tabIndex="-1">
