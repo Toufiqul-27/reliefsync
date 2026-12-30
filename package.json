@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "node --test src/*.test.js",
+    "test:live": "node --env-file-if-exists=.env.local scripts/check-live-demo.mjs"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.5",

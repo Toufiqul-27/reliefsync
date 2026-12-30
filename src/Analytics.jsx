@@ -10,15 +10,9 @@ import {
   CartesianGrid,
 } from "recharts";
 import { ArrowRight, Printer } from "lucide-react";
-import {
-  categories,
-  metrics,
-  units,
-  organizations,
-  fixture,
-  compatible,
-  initial,
-} from "./data";
+import { categories, metrics, units } from "./data";
+import { planDistribution } from "./engine.js";
+
 export function Summary({ data, category, choose }) {
   const rows = data.needs.filter((r) => r.type === category),
     m = metrics(rows),
@@ -57,24 +51,32 @@ export function Summary({ data, category, choose }) {
       <p className="note">
         Demand coverage{" "}
         <b>{m.coverage === null ? "No demand" : m.coverage + "%"}</b> ·{" "}
-        {organizations.length} participating organizations
+        {data.organizations.length} participating organizations
       </p>
     </>
   );
 }
-function Comparison({ rows, type }) {
-  const m = metrics(rows),
-    after = metrics(rows.map((r) => ({ ...r, allocated: fixture[r.id] })));
+
+function Comparison({ rows, type, recommended }) {
+  const before = metrics(rows);
+  const after = metrics(
+    rows.map((r) => ({ ...r, allocated: recommended[r.id] })),
+  );
   const chart = [
-    ["Fulfilled", m.fulfilled, after.fulfilled],
-    ["Unmet", m.unmet, after.unmet],
-    ["Excess", m.excess, after.excess],
+    ["Fulfilled", before.fulfilled, after.fulfilled],
+    ["Unmet", before.unmet, after.unmet],
+    ["Excess", before.excess, after.excess],
   ].map(([name, Existing, Recommended]) => ({ name, Existing, Recommended }));
   return (
     <>
       <p>
-        {after.fulfilled - m.fulfilled} additional {units[type]} fulfilled ·{" "}
-        {after.unmet} {units[type]} still needed
+        <b>
+          {after.fulfilled - before.fulfilled} additional {units[type]}{" "}
+          fulfilled
+        </b>{" "}
+        · {after.unmet} still needed · coverage{" "}
+        {before.coverage === null ? "—" : before.coverage + "%"} →{" "}
+        {after.coverage === null ? "—" : after.coverage + "%"}
       </p>
       <ResponsiveContainer width="100%" height={230}>
         <BarChart data={chart}>
@@ -90,12 +92,122 @@ function Comparison({ rows, type }) {
     </>
   );
 }
+
+function PlanDetails({ rows, plan, category }) {
+  const shipments = plan.shipments.filter((s) => s.type === category);
+  const released = plan.released.filter((s) => s.type === category);
+  const unresolved = plan.unresolved.filter((s) => s.type === category);
+  const remaining = plan.remainingStock
+    .filter((r) => r.type === category)
+    .reduce((sum, r) => sum + r.quantity, 0);
+  const trips = plan.shipments.filter((s) => s.reservedTrips > 0);
+  return (
+    <>
+      {released.map((r) => (
+        <p key={r.needId + r.source}>
+          <b>Reclaim excess:</b> {r.quantity} {units[category]} from {r.village}{" "}
+          into {r.source}&apos;s available stock (planned, not dispatched).
+        </p>
+      ))}
+      <h3>Recommended distribution</h3>
+      <div className="scroll">
+        <table>
+          <thead>
+            <tr>
+              {[
+                "Village",
+                "Urgency",
+                "Current",
+                "Recommended",
+                "Still needed",
+              ].map((k) => (
+                <th key={k}>{k}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.id}>
+                <td>{r.owner}</td>
+                <td>{r.urgency}</td>
+                <td>{r.allocated}</td>
+                <td>{plan.recommendations[r.id]}</td>
+                <td>{Math.max(0, r.qty - plan.recommendations[r.id])}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p>
+        <b>
+          {remaining} {units[category]}
+        </b>{" "}
+        remain available under this plan.
+      </p>
+      {category === "Transport" && trips.length > 0 && (
+        <>
+          <h3>Boat trips reserved for cargo</h3>
+          {trips.map((s) => (
+            <p key={s.id}>
+              {s.partner} → {s.village} · {s.quantity} {units[s.type]}{" "}
+              {s.type.toLowerCase()} · 1 trip
+            </p>
+          ))}
+        </>
+      )}
+      <h3>Proposed shipments</h3>
+      {shipments.length ? (
+        <div className="scroll">
+          <table>
+            <thead>
+              <tr>
+                {["Supplier", "Village", "Quantity", "Access / transport"].map(
+                  (k) => (
+                    <th key={k}>{k}</th>
+                  ),
+                )}
+              </tr>
+            </thead>
+            <tbody>
+              {shipments.map((s) => (
+                <tr key={s.id}>
+                  <td>{s.source}</td>
+                  <td>{s.village}</td>
+                  <td>
+                    {s.quantity} {units[s.type]}
+                  </td>
+                  <td>
+                    {s.partner
+                      ? s.partner + " · 1 boat trip reserved"
+                      : s.access + " · direct"}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <p>No additional compatible shipments for this resource.</p>
+      )}
+      {unresolved.map((r) => (
+        <p key={r.needId}>
+          <b>{r.village}:</b> {r.quantity} {units[category]} unmet — {r.reason}.
+        </p>
+      ))}
+      <p className="note">
+        Greedy priority-first plan. Only recorded, traceable planned excess can
+        be reclaimed. Delivered or unknown allocations remain unchanged.
+        Proposed boat trips are reserved once per shipment; cargo capacity, road
+        safety, weather and real travel routes must be verified before dispatch.
+      </p>
+    </>
+  );
+}
+
 export function Analytics({ page, data, category, choose }) {
   const [shown, show] = useState(false);
   const rows = data.needs.filter((r) => r.type === category);
-  const valid =
-    compatible(data.needs) &&
-    JSON.stringify(data.inventory) === JSON.stringify(initial.inventory);
+  const plan = planDistribution(data);
   const opt = page === "Optimization",
     report = page === "Reports";
   return (
@@ -105,10 +217,11 @@ export function Analytics({ page, data, category, choose }) {
         <section>
           <h2>Distribution plan</h2>
           <p>
-            Preview a fixed synthetic recommendation. Live optimization requires
-            the team leader’s allocation service.
+            Calculate a priority-first plan from current needs, stock, available
+            transport trips and traceable excess. Changes to any record are
+            reflected in the next recommendation.
           </p>
-          <button disabled={!valid} onClick={() => show(true)}>
+          <button onClick={() => show(true)}>
             Optimize Distribution <ArrowRight size={16} />
           </button>
         </section>
@@ -146,44 +259,18 @@ export function Analytics({ page, data, category, choose }) {
       </section>
       <section>
         <h2>
-          Before and after <em>Demo fixture</em>
+          Before and after <em>Calculated plan</em>
         </h2>
-        {!valid ? (
-          <p>
-            Records have changed. A recommendation for this dataset requires the
-            live service.
-          </p>
-        ) : opt && !shown ? (
-          <p>Select Optimize Distribution to inspect the example plan.</p>
+        {opt && !shown ? (
+          <p>Select Optimize Distribution to calculate the proposed plan.</p>
         ) : (
           <>
-            {opt && (
-              <>
-                <p>
-                  The example redirects 30 excess food kits from Lakshmipur to
-                  Joypur. Current water and medicine allocations stay at their
-                  recorded levels.
-                </p>
-                <h3>Recommended distribution</h3>
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Village</th>
-                      <th>Recommended {units[category]}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {rows.map((r) => (
-                      <tr key={r.id}>
-                        <td>{r.owner}</td>
-                        <td>{fixture[r.id]}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </>
-            )}
-            <Comparison rows={rows} type={category} />
+            {opt && <PlanDetails {...{ rows, plan, category }} />}
+            <Comparison
+              rows={rows}
+              type={category}
+              recommended={plan.recommendations}
+            />
           </>
         )}
       </section>
@@ -192,12 +279,12 @@ export function Analytics({ page, data, category, choose }) {
           <div className="sectionhead">
             <h2>Organization contributions</h2>
             <button onClick={() => window.print()}>
-              <Printer size={15} />
-              Print
+              <Printer size={15} /> Print
             </button>
           </div>
           <p>
-            Available inventory by organization. Distribution efficiency is{" "}
+            Available inventory by organization. Existing distribution
+            efficiency is{" "}
             {rows.some((r) => r.allocated)
               ? Math.round(
                   (100 * metrics(rows).fulfilled) /
@@ -218,7 +305,7 @@ export function Analytics({ page, data, category, choose }) {
             (allocated / allocated plus available). Delivered utilization
             requires dispatch records.
           </p>
-          {organizations.map((o) => (
+          {data.organizations.map((o) => (
             <p key={o.name}>
               {o.name} ·{" "}
               {data.inventory
@@ -237,7 +324,7 @@ export function Analytics({ page, data, category, choose }) {
             ) : (
               <p>
                 No activity recorded yet. Add a resource or request a
-                partnership to start the log.
+                partnership to start the local log.
               </p>
             )}
           </section>

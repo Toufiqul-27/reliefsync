@@ -10,17 +10,30 @@ export const organizations = [
     name: "Surma Relief Collective",
     place: "Sunamganj",
     position: [25.07, 91.4],
+    transportType: "Truck",
   },
-  { name: "Haor Boat Network", place: "Tahirpur", position: [25.09, 91.18] },
-  { name: "Kushiyara Health Team", place: "Sylhet", position: [24.91, 91.86] },
+  {
+    name: "Haor Boat Network",
+    place: "Tahirpur",
+    position: [25.09, 91.18],
+    transportType: "Boat",
+  },
+  {
+    name: "Kushiyara Health Team",
+    place: "Sylhet",
+    position: [24.91, 91.86],
+    transportType: "Boat",
+  },
 ];
 export const villages = [
-  { name: "Lakshmipur", position: [25.12, 91.34] },
-  { name: "Joypur", position: [25.04, 91.23] },
-  { name: "Islampur", position: [25.08, 91.55] },
-  { name: "Rajnagar", position: [24.99, 91.46] },
+  { name: "Lakshmipur", position: [25.12, 91.34], roadStatus: "open" },
+  { name: "Joypur", position: [25.04, 91.23], roadStatus: "blocked" },
+  { name: "Islampur", position: [25.08, 91.55], roadStatus: "open" },
+  { name: "Rajnagar", position: [24.99, 91.46], roadStatus: "blocked" },
 ];
 export const initial = {
+  organizations,
+  villages,
   inventory: [
     { id: "r1", owner: organizations[0].name, type: "Food", qty: 100 },
     { id: "r2", owner: organizations[0].name, type: "Water", qty: 240 },
@@ -34,6 +47,9 @@ export const initial = {
       type: "Food",
       qty: 80,
       allocated: 110,
+      sources: [
+        { owner: organizations[0].name, quantity: 110, status: "planned" },
+      ],
       urgency: "Normal",
       access: "Road",
     },
@@ -43,6 +59,9 @@ export const initial = {
       type: "Food",
       qty: 90,
       allocated: 20,
+      sources: [
+        { owner: organizations[0].name, quantity: 20, status: "planned" },
+      ],
       urgency: "Critical",
       access: "Boat required",
     },
@@ -52,6 +71,9 @@ export const initial = {
       type: "Water",
       qty: 420,
       allocated: 220,
+      sources: [
+        { owner: organizations[0].name, quantity: 220, status: "planned" },
+      ],
       urgency: "High",
       access: "Road",
     },
@@ -61,6 +83,7 @@ export const initial = {
       type: "Medicine",
       qty: 60,
       allocated: 0,
+      sources: [],
       urgency: "Critical",
       access: "Boat required",
     },
@@ -85,11 +108,6 @@ export function metrics(rows) {
     excess,
     coverage: demand ? Math.round((100 * fulfilled) / demand) : null,
   };
-}
-// Fixed demonstration output supplied alongside the initial fixture.
-export const fixture = { n1: 80, n2: 50, n3: 220, n4: 0 };
-export function compatible(rows) {
-  return JSON.stringify(rows) === JSON.stringify(initial.needs);
 }
 export function status(row) {
   return row.allocated >= row.qty

@@ -1,7 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { metrics, fixture, compatible, initial, status } from "./data.js";
-test("excess cannot offset a shortage in another village", () => {
+import { metrics, initial, status } from "./data.js";
+import { planDistribution } from "./engine.js";
+
+test("excess cannot offset a shortage in another village until it is reallocated", () => {
   const food = initial.needs.filter((r) => r.type === "Food");
   assert.deepEqual(metrics(food), {
     demand: 170,
@@ -10,13 +12,19 @@ test("excess cannot offset a shortage in another village", () => {
     unmet: 70,
     coverage: 59,
   });
-  const after = metrics(food.map((r) => ({ ...r, allocated: fixture[r.id] })));
-  assert.equal(after.fulfilled, 130);
-  assert.equal(after.excess, 0);
+  const plan = planDistribution(initial);
+  const after = metrics(
+    food.map((r) => ({ ...r, allocated: plan.recommendations[r.id] })),
+  );
+  assert.deepEqual(after, {
+    demand: 170,
+    fulfilled: 170,
+    excess: 0,
+    unmet: 0,
+    coverage: 100,
+  });
 });
-test("empty demand and changed fixture inputs", () => {
+test("empty demand and critical status", () => {
   assert.equal(metrics([]).coverage, null);
-  assert.equal(compatible([]), false);
-  assert.equal(compatible(initial.needs), true);
   assert.equal(status(initial.needs[1]), "Critical");
 });

@@ -1,14 +1,14 @@
 import { useState } from "react";
 import { MapContainer, TileLayer, CircleMarker, Popup } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
-import { villages, organizations, status, units } from "./data";
+import { status, units } from "./data";
 const colors = {
   Fulfilled: "#228555",
   Partial: "#cc951d",
   Critical: "#ce5047",
   Organization: "#345b92",
 };
-export default function ReliefMap({ rows }) {
+export default function ReliefMap({ rows, organizations, villages }) {
   const [tiles, setTiles] = useState("Loading map tiles…");
   return (
     <>

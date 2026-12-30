@@ -15,7 +15,9 @@ import {
   X,
 } from "lucide-react";
 import Records from "./Records";
-import { categories, initial, status, units, organizations } from "./data";
+import { categories, initial, status, units } from "./data";
+import { fetchDemo } from "./supabase.js";
+import { planDistribution } from "./engine.js";
 import "./App.css";
 const MapView = lazy(() => import("./ReliefMap"));
 const Analytics = lazy(() =>
@@ -49,20 +51,50 @@ function route() {
 function slug(p) {
   return p.toLowerCase().replaceAll(" ", "-");
 }
-const storage = "reliefsync.demo.v1";
+const storage = "reliefsync.demo.v2";
 function load() {
   try {
-    const d = JSON.parse(localStorage.getItem(storage));
-    if (d && Object.keys(initial).every((k) => Array.isArray(d[k]))) return d;
+    const d = JSON.parse(
+      localStorage.getItem(storage) ||
+        localStorage.getItem("reliefsync.demo.v1"),
+    );
+    if (
+      d &&
+      ["inventory", "needs", "requests", "activity"].every((k) =>
+        Array.isArray(d[k]),
+      )
+    ) {
+      // Older local drafts remain editable, but edited allocation totals without
+      // traceable provenance cannot be reclaimed by the planner.
+      return {
+        ...initial,
+        ...d,
+        needs: d.needs.map((n) => ({
+          ...n,
+          sources:
+            n.sources ||
+            initial.needs.find(
+              (r) =>
+                r.id === n.id &&
+                r.owner === n.owner &&
+                r.type === n.type &&
+                r.allocated === n.allocated,
+            )?.sources ||
+            [],
+        })),
+      };
+    }
   } catch {
     /* Storage may be unavailable. */
   }
-  return initial;
+  return null;
 }
 function App() {
   const [page, go] = useState(route),
     [mobile, menu] = useState(false),
-    [data, setData] = useState(load),
+    [workspace, setWorkspace] = useState(load),
+    [backend, setBackend] = useState({ state: "loading", data: null }),
+    [revision, refresh] = useState(0),
     [notice, notify] = useState(""),
     [category, choose] = useState("Food"),
     [filter, setFilter] = useState("All");
@@ -75,13 +107,48 @@ function App() {
     window.addEventListener("hashchange", navigate);
     return () => window.removeEventListener("hashchange", navigate);
   }, []);
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchDemo({ signal: controller.signal }).then(
+      (result) => {
+        if (!controller.signal.aborted)
+          setBackend({ state: "online", data: result });
+      },
+      () => {
+        if (!controller.signal.aborted)
+          setBackend({ state: "offline", data: null });
+      },
+    );
+    return () => controller.abort();
+  }, [revision]);
+  const data = workspace || backend.data || initial;
+  const { organizations } = data;
+  function resetDemo() {
+    if (
+      workspace &&
+      !window.confirm(
+        "Reset your browser draft and reload the original demo? Local changes will be lost.",
+      )
+    )
+      return;
+    try {
+      localStorage.removeItem(storage);
+      localStorage.removeItem("reliefsync.demo.v1");
+    } catch {
+      /* The workspace can still be reset in memory. */
+    }
+    setWorkspace(null);
+    setBackend({ state: "loading", data: null });
+    refresh((n) => n + 1);
+    notify("Reloading the database demo.");
+  }
   function save(key, value, message) {
     const next = {
       ...data,
       [key]: value,
       activity: [message, ...data.activity].slice(0, 100),
     };
-    setData(next);
+    setWorkspace(next);
     try {
       localStorage.setItem(storage, JSON.stringify(next));
       notify(message);
@@ -92,32 +159,9 @@ function App() {
   const mapRows = data.needs.filter(
     (r) => filter === "All" || r.type === filter,
   );
-  const matches = data.needs
-    .filter((r) => r.access === "Boat required" && r.qty > r.allocated)
-    .flatMap((n) =>
-      organizations.flatMap((org) => {
-        const stock = data.inventory
-          .filter((r) => r.owner === org.name && r.type === n.type)
-          .reduce((s, r) => s + r.qty, 0);
-        if (!stock) return [];
-        return organizations
-          .filter(
-            (other) =>
-              other.name !== org.name &&
-              data.inventory.some(
-                (r) =>
-                  r.owner === other.name && r.type === "Transport" && r.qty > 0,
-              ),
-          )
-          .map((other) => ({
-            id: [n.id, org.name, other.name].join("|"),
-            n,
-            org,
-            other,
-            stock,
-          }));
-      }),
-    );
+  const matches = planDistribution(data).shipments.filter(
+    (s) => s.partner && s.partner !== s.source,
+  );
   return (
     <div className="shell">
       <a
@@ -162,19 +206,42 @@ function App() {
           <br />
           <small>Bangladesh response area</small>
           <br />
-          <a href="./frontend-notes.txt">Demo and AI disclosure ↗</a>
+          <a href="./docs/">Docs & AI disclosure ↗</a>
         </footer>
       </aside>
       <main id="workspace" tabIndex="-1">
         <div className="topline">
           <span>Operations workspace / {page}</span>
-          <em>Demo data</em>
+          <em>
+            {workspace
+              ? "Browser draft"
+              : backend.state === "online"
+                ? "Supabase demo"
+                : backend.state === "loading"
+                  ? "Connecting…"
+                  : "Offline demo"}
+          </em>
         </div>
         <header className="heading">
           <small>RELIEFSYNC &nbsp; / &nbsp; FIELD OPERATIONS</small>
           <h1>{page === "Overview" ? "Relief coordination" : page}</h1>
           <p>{descriptions[pages.findIndex(([p]) => p === page)]}</p>
         </header>
+        <div className="note" role="status">
+          {backend.state === "online"
+            ? "Supabase: connected to the read-only synthetic dataset."
+            : backend.state === "loading"
+              ? workspace
+                ? "Checking Supabase; your saved browser draft remains active."
+                : "Loading the Supabase dataset; the bundled sample is available."
+              : workspace
+                ? "Supabase unavailable. Continuing with your saved browser draft."
+                : "Supabase unavailable. Using the bundled synthetic fallback."}{" "}
+          Edits and partnership requests stay in this browser.{" "}
+          <button className="quiet" onClick={resetDemo}>
+            Reload demo data
+          </button>
+        </div>
         {notice && (
           <div className="notice" role="status">
             {notice}
@@ -269,7 +336,11 @@ function App() {
                   ))}
                 </select>
               </div>
-              <MapView rows={mapRows} />
+              <MapView
+                rows={mapRows}
+                organizations={organizations}
+                villages={data.villages}
+              />
               <h3>Location directory</h3>
               {mapRows.map((r) => (
                 <p key={r.id}>
@@ -288,41 +359,43 @@ function App() {
           {page === "Partnerships" && (
             <>
               <p className="note">
-                Demo suggestions pair available stock with boat transport for
-                villages with an unmet need. Requests are stored in this
-                browser.
+                Calculated suggestions pair stock with a recorded boat trip for
+                an unmet need. Each is a proposed shipment, not a confirmed
+                dispatch. Requests are saved locally and no message is sent.
               </p>
-              {matches.map(({ id, n, org, other, stock }) => (
-                <section key={id}>
-                  <small>
-                    {n.owner} · {n.urgency} urgency
-                  </small>
-                  <h2>
-                    {org.name} + {other.name}
-                  </h2>
-                  <p>
-                    {org.name} can contribute up to{" "}
-                    {Math.min(stock, n.qty - n.allocated)} {units[n.type]} of{" "}
-                    {n.type.toLowerCase()}. {other.name} has transport capacity
-                    for boat access.
-                  </p>
-                  <button
-                    disabled={data.requests.includes(id)}
-                    onClick={() =>
-                      save(
-                        "requests",
-                        [...data.requests, id],
-                        "Partnership requested for " + n.owner,
-                      )
-                    }
-                  >
-                    <Activity size={16} />
-                    {data.requests.includes(id)
-                      ? "Requested"
-                      : "Request partnership"}
-                  </button>
-                </section>
-              ))}
+              {matches.map(
+                ({ id, village, urgency, type, source, partner, quantity }) => (
+                  <section key={id}>
+                    <small>
+                      {village} · {urgency} urgency
+                    </small>
+                    <h2>
+                      {source} + {partner}
+                    </h2>
+                    <p>
+                      {source} can contribute {quantity} {units[type]} of{" "}
+                      {type.toLowerCase()}. {partner} has a recorded boat trip
+                      available. Confirm route and cargo capacity before
+                      dispatch.
+                    </p>
+                    <button
+                      disabled={data.requests.includes(id)}
+                      onClick={() =>
+                        save(
+                          "requests",
+                          [...data.requests, id],
+                          "Local partnership request for " + village,
+                        )
+                      }
+                    >
+                      <Activity size={16} />
+                      {data.requests.includes(id)
+                        ? "Requested"
+                        : "Request partnership"}
+                    </button>
+                  </section>
+                ),
+              )}
               {!matches.length && (
                 <section>
                   No complementary resources match current boat-access needs.
