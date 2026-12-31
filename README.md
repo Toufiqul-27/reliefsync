@@ -59,6 +59,8 @@ The current local verification is 33 JavaScript tests passing, ESLint passing an
 
 The React client reads five tables from Supabase REST with read-only demo policies. When unavailable, a labeled bundled dataset is used. Edits and requests persist only in this browser. The planner ranks by urgency and proportional shortage, then uses straight-line distance to choose compatible suppliers. It conserves inventory and reserves a recorded boat trip per boat shipment. It does not verify payloads, live routes, delivery, weather or field safety. Quantities, locations, road conditions, agencies and requests are simulated. Recommendations are calculated locally. No notifications or real dispatches are sent.
 
+The integration layer also provides lazy, validated access to the compact pilot GIS assets under `/data/processed/`, real OSM planning routes, administrative boundaries, and WorldPop population estimates. See [`docs/FINAL_INTEGRATION_GUIDE.md`](docs/FINAL_INTEGRATION_GUIDE.md) and [`docs/FINAL_INTEGRATION_REPORT.md`](docs/FINAL_INTEGRATION_REPORT.md). GIS and population context remain separate from synthetic relief demand; weather/risk values are modelled or experimental and are not official warnings.
+
 ## Optional Supabase setup
 
 In a dedicated Supabase project run the included SQL migration, then copy `.env.example` to `.env.local` and supply VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY from the dashboard. Run `npm run test:live` with network access. Build-time Vite values are visible to browsers. Never use privileged keys. The hosted version uses public read-only demo configuration.
