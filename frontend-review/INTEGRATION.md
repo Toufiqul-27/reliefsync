@@ -2,6 +2,37 @@
 
 This local branch extends the preliminary demo from main commit de7060c. Run npm ci, npm run dev and open the URL Vite prints. The default workspace uses the existing bundled or read-only Supabase demo. The operations overview, disaster map, simulation and mission review are available in the main navigation. The existing dashboard, record editors, printable report and browser drafts remain accessible.
 
+## Final integration handover — 2026-12-31
+
+Reviewed and left for manual review on `feature/advanced-frontend`; no commit, merge or deployment was made.
+
+### Implemented and verified
+
+- The public app mounts only the relief-coordination workspace. Admin/Moderator navigation and development preview links are removed; their legacy hash URLs return to Overview. The judge-facing app makes no `/api/staff` requests.
+- The main demo retains overview/dashboard, map, resource and village-need editing, local optimization, local NGO/transport partnership requests, projected impact and isolated disaster simulation. Simulation reset restores the scenario baseline.
+- Staff screens remain in the source for manual review, but are not part of the public app entry point. Their fixtures and browser-generated identity/permissions are explicitly labeled prototype-only, not authentication or production security.
+- Backend handoff requirements are documented in [ADMIN_FRONTEND_CONTRACT.md](../docs/ADMIN_FRONTEND_CONTRACT.md) and the existing data contract below.
+
+### Actual verification results
+
+- `npm.cmd test`: **29 passed, 0 failed**.
+- `npm.cmd run lint`: **passed**.
+- `npm.cmd run build`: **passed**; the production output has no StaffWorkspace chunk.
+- `npm.cmd run test:staff`: **passed**. Headless Edge exercised every public route, resource creation, a local partnership request, scenario demand change/reset, road blockage and inventory reduction; hidden staff routes; zero staff API requests; zero console/page errors; and widths 360, 390, 768, 1366 and 1920 CSS pixels.
+- Fresh synthetic overview captures: [desktop](./screenshots/sprint-overview-desktop.png) and [mobile](./screenshots/sprint-overview-mobile.png).
+
+### Data behavior and remaining limitations
+
+- Default content is synthetic. Optional Supabase access is read-only. User edits and partnership requests are browser-local; allocation recommendations are calculated by the local engine, not a live backend.
+- Live GIS, verified road events, routing and dispatch require team-leader data/API integration. The map draws route geometry only when supplied; missing routes remain unavailable. Current source has no live river feed, forecast, authoritative boundaries, or mission transaction API.
+- The staff gateway described in the contract is not implemented. Mock identities and permission checks provide no production security. No physical-device or assistive-technology audit was performed.
+
+### Changed files for manual review
+
+- Public UI: `src/App.jsx`, `src/App.css`, `src/Analytics.jsx`, `src/CommunityIntelligence.jsx`, `src/Missions.jsx`, `src/Overview.jsx`, `src/Records.jsx`, `src/ReliefMap.jsx`.
+- Staff prototype, contract and checks: `src/staff/` (all files), `src/staff.test.js`, `scripts/check-staff.mjs`, `docs/ADMIN_FRONTEND_CONTRACT.md`.
+- Project metadata and review artifacts: `package.json`, `package-lock.json`, `frontend-review/INTEGRATION.md`, and `frontend-review/screenshots/` (admin-users, moderator-mobile, sprint-overview-desktop, sprint-overview-mobile).
+
 ## Connecting the data owners' work
 
 App.jsx owns routing, read-only source selection, draft persistence and one memoized call to planDistribution per workspace change. Simulation.jsx owns a separate snapshot and calls that same engine. Connect additional observations at the normalized workspace boundary after fetchDemo resolves. Supply timestamps from the source. Draft edit times and observation times have different meanings.
@@ -21,6 +52,6 @@ The current source contains no station series, forecast feed, routing geometry, 
 
 Review the branch locally and run npm test, npm run lint and npm run build before team integration. Screenshots in screenshots/ depict synthetic data. No deployment or submission steps are part of this handoff.
 
-## Local verification
+## Historical local verification (previous branch baseline)
 
 Dependency installation, ESLint, the production build and 20 Node tests passed. Headless desktop Chrome exercised nine pages at widths 360, 390, 768, 1024, 1366 and 1920. All 54 combinations fit the viewport. Checks covered both record forms, surplus details, encoded navigation URLs, local mission acceptance, optimization deep links, all eight simulation actions, six presets, reset isolation, unavailable map tiles, illustrative paths, empty search and unintended top-level zero text. A page-transition error during Leaflet zoom was fixed and retested. This run used the synthetic fallback. Live Supabase access, physical devices, assistive technology and field routing were outside the verified set.

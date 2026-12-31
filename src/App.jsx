@@ -38,7 +38,7 @@ const pages = [
   ["Reports", FileBarChart2],
 ];
 const descriptions = [
-  "From Flood Intelligence to Coordinated Action.",
+  "Coordinate available stock, transport and village needs in one response plan.",
   "Track inventory, demand and allocation across the response area.",
   "Inspect village shortages and organization locations.",
   "Manage participating organizations and their available inventory.",
@@ -96,7 +96,7 @@ function load() {
   }
   return null;
 }
-function App() {
+function PublicApp() {
   const [page, go] = useState(route),
     [mobile, menu] = useState(false),
     [workspace, setWorkspace] = useState(load),
@@ -129,13 +129,6 @@ function App() {
   }, [revision]);
   const data = workspace || backend.data || initial;
   const plan = useMemo(() => planDistribution(data), [data]);
-  const source = workspace
-    ? "Browser draft"
-    : backend.state === "online"
-      ? "Supabase demo"
-      : backend.state === "loading"
-        ? "Connecting"
-        : "Bundled demo";
   function resetDemo() {
     if (
       workspace &&
@@ -205,7 +198,7 @@ function App() {
               aria-current={p === page ? "page" : undefined}
             >
               <Icon size={18} />
-              {p}
+              {p === "Reports" ? "Projected impact" : p}
             </a>
           ))}
         </nav>
@@ -232,10 +225,10 @@ function App() {
         </div>
         <header className="heading">
           <small>RELIEFSYNC &nbsp; / &nbsp; FIELD OPERATIONS</small>
-          <h1>{page === "Overview" ? "Operations overview" : page}</h1>
+          <h1>{page === "Overview" ? "Operations overview" : page === "Reports" ? "Projected impact" : page}</h1>
           <p>{descriptions[pages.findIndex(([p]) => p === page)]}</p>
         </header>
-        <div className="note" role="status">
+        <details className="source-details"><summary>Dataset and local edits</summary><div className="note" role="status">
           {backend.state === "online"
             ? "Supabase: connected to the read-only synthetic dataset."
             : backend.state === "loading"
@@ -250,6 +243,7 @@ function App() {
             Reload demo data
           </button>
         </div>
+        </details>
         {notice && (
           <div className="notice" role="status">
             {notice}
@@ -266,7 +260,7 @@ function App() {
               </section>
             }
           >
-            {page === "Overview" && <Overview {...{ data, plan, source }} />}
+            {page === "Overview" && <Overview {...{ data, plan }} />}
             {["Dashboard", "Optimization", "Reports"].includes(page) && (
               <Analytics
                 key={page}
@@ -280,7 +274,7 @@ function App() {
                 {...{ data, save }}
               />
             )}
-            {page === "Disaster map" && <MapView {...{ data, plan }} />}
+            {page === "Disaster map" && <MapView {...{ data, plan, choose }} />}
             {page === "Simulation" && <Simulation data={data} />}
             {page === "Partnerships" && <Missions {...{ data, plan, save }} />}
           </Suspense>
@@ -289,4 +283,6 @@ function App() {
     </div>
   );
 }
-export default App;
+export default function App() {
+  return <PublicApp />;
+}

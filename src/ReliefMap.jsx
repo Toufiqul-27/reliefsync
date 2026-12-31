@@ -4,6 +4,7 @@ import {
   TileLayer,
   Marker,
   Tooltip,
+  Popup,
   Polyline,
   GeoJSON,
   useMap,
@@ -27,9 +28,9 @@ const layers = [
   "Critical shortages",
   "Excess allocations",
   "River stations",
-  "Road blockages",
+  "Simulated road closures",
   "Transport providers",
-  "Proposed paths",
+  "Routing engine paths",
   "Administrative boundaries",
 ];
 const icons = new Map();
@@ -112,19 +113,20 @@ function Locations({ entries, select }) {
         }}
       >
         <Tooltip>{label}</Tooltip>
+        {!clustered && <Popup><strong>{e.item.name}</strong><p>{e.state}{e.labels.includes("Simulated road closure") ? " · Simulated road closure" : ""}</p><button onClick={()=>document.getElementById("location-detail")?.scrollIntoView({block:"start"})}>View location details</button></Popup>}
       </Marker>
     );
   });
 }
 
-function Details({ entry, plan }) {
+function Details({ entry, plan, choose }) {
   const { item, rows, kind } = entry,
     link = directions(item);
   const boat =
     item.roadStatus === "blocked" ||
     rows.some((r) => r.access === "Boat required");
   return (
-    <section className="detail">
+    <section className="detail" id="location-detail">
       <small>{kind.toUpperCase()}</small>
       <h2>{item.name}</h2>
       <p>
@@ -134,7 +136,7 @@ function Details({ entry, plan }) {
       </p>
       {kind === "Village" && (
         <>
-          <p>Road access · {item.roadStatus || "Unavailable"}</p>
+          <p>Simulated road access · {item.roadStatus || "Unavailable"}</p>
           {rows.map((r) => (
             <div key={r.id}>
               <h3>
@@ -148,6 +150,7 @@ function Details({ entry, plan }) {
                 {Math.max(0, r.qty - r.allocated)} · Excess{" "}
                 {Math.max(0, r.allocated - r.qty)} {units[r.type]}
               </p>
+              {r.qty > r.allocated && <a className="cta" href="#optimization/run" onClick={()=>choose(r.type)}>Optimize {r.type.toLowerCase()} allocation</a>}
               {r.sources?.map((s, i) => (
                 <p key={i}>
                   {s.owner} · {s.quantity} {units[r.type]} ·{" "}
@@ -236,9 +239,9 @@ const defaults = {
   resource: "All",
   urgency: "All",
 };
-export default function ReliefMap({ data, plan }) {
+export default function ReliefMap({ data, plan, choose }) {
   const [filters, filter] = useState(defaults),
-    [visible, toggle] = useState(layers.slice(0, 8)),
+    [visible, toggle] = useState(layers.slice(0, 9)),
     [selected, select] = useState(""),
     [fit, refit] = useState(0),
     [full, expand] = useState(false),
@@ -287,7 +290,7 @@ export default function ReliefMap({ data, plan }) {
           ? "Organization"
           : "Unknown";
       const blocked =
-        village && item.roadStatus === "blocked" && enabled("Road blockages");
+        village && item.roadStatus === "blocked" && enabled("Simulated road closures");
       const shortage =
         rows.some((r) => coverage(r) === "Critical shortage") &&
         enabled("Critical shortages");
@@ -313,7 +316,7 @@ export default function ReliefMap({ data, plan }) {
         rows,
         state,
         labels: [
-          blocked && "Blocked road",
+          blocked && "Simulated road closure",
           supply && "Available inventory",
           transport && item.transportType,
           shortage && "Critical shortage",
@@ -363,20 +366,6 @@ export default function ReliefMap({ data, plan }) {
       };
     })
     .filter(Boolean);
-  for (const s of plan.shipments.filter(typeMatch)) {
-    const source = data.organizations.find((o) => o.name === s.source),
-      dest = data.villages.find((v) => v.name === s.village);
-    if (routes.some((r) => r.source === source && r.dest === dest)) continue;
-    if (position(source) && position(dest))
-      routes.push({
-        id: s.id,
-        source,
-        dest,
-        points: [position(source), position(dest)],
-        transportMode: s.partner ? "boat" : "road",
-        label: "Illustrative connection · " + s.source + " → " + s.village,
-      });
-  }
   const lines = routes.filter(
     (r) =>
       (filters.district === "All" ||
@@ -419,6 +408,7 @@ export default function ReliefMap({ data, plan }) {
           </button>
         </div>
       </div>
+      <div className="filters"><button className="quiet" onClick={()=>{const candidate=entries.find(e=>e.kind==="Village" && e.state==="Critical shortage") || entries.find(e=>e.kind==="Village" && e.rows.some(r=>r.qty>r.allocated)); if(candidate){select(candidate.key);requestAnimationFrame(()=>document.getElementById("location-detail")?.scrollIntoView({block:"start"}));}}} disabled={!entries.some(e=>e.kind==="Village" && e.rows.some(r=>r.qty>r.allocated))}>Inspect a resource shortage</button></div>
       <div className="fields">
         <label>
           Find location
@@ -479,7 +469,7 @@ export default function ReliefMap({ data, plan }) {
         <Viewport
           points={[
             ...entries.map((e) => position(e.item)).filter(Boolean),
-            ...(enabled("Proposed paths")
+            ...(enabled("Routing engine paths")
               ? lines.flatMap((r) => r.points)
               : []),
           ]}
@@ -500,7 +490,7 @@ export default function ReliefMap({ data, plan }) {
         {enabled("Administrative boundaries") && data.boundaries && (
           <GeoJSON data={data.boundaries} />
         )}
-        {enabled("Proposed paths") &&
+        {enabled("Routing engine paths") &&
           lines.map((r) => (
             <Polyline
               key={r.id}
@@ -528,11 +518,9 @@ export default function ReliefMap({ data, plan }) {
         ))}
       </div>
       {tiles && <p role="status">{tiles}</p>}
-      {enabled("Proposed paths") && (
+      {enabled("Routing engine paths") && (
         <p>
-          Dashed connections are illustrative or unverified. Solid paths use
-          verified geometry. Red indicates a blockage, blue water transport and
-          green a road proposal.
+          {lines.length ? "Routing-engine geometry. Dashed paths are unverified. Flood safety requires field confirmation." : routes.length ? "No routing-engine paths match these filters." : "No routing-engine geometry supplied. Routes are unavailable."}
         </p>
       )}
       <div className="sectionhead">
@@ -561,7 +549,7 @@ export default function ReliefMap({ data, plan }) {
         ))}
       </div>
       {!entries.length && <p>No locations match these filters and layers.</p>}
-      {active && <Details entry={active} plan={plan} />}
+      {active && <Details entry={active} plan={plan} choose={choose} />}
     </section>
   );
 }
