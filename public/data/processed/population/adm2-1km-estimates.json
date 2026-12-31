@@ -1,0 +1,18 @@
+[
+  {
+    "id": "16705992B61059366245275",
+    "name": "Sunamganj",
+    "level": "ADM2",
+    "populationEstimate": 2734035.84,
+    "validCells": 4303,
+    "unit": "persons"
+  },
+  {
+    "id": "16705992B47932115867008",
+    "name": "Sylhet",
+    "level": "ADM2",
+    "populationEstimate": 4054924.68,
+    "validCells": 4260,
+    "unit": "persons"
+  }
+]

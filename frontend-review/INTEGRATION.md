@@ -2,40 +2,9 @@
 
 This local branch extends the preliminary demo from main commit de7060c. Run npm ci, npm run dev and open the URL Vite prints. The default workspace uses the existing bundled or read-only Supabase demo. The operations overview, disaster map, simulation and mission review are available in the main navigation. The existing dashboard, record editors, printable report and browser drafts remain accessible.
 
-## Final integration handover — 2026-12-31
-
-Reviewed and left for manual review on `feature/advanced-frontend`; no commit, merge or deployment was made.
-
-### Implemented and verified
-
-- The public app mounts only the relief-coordination workspace. Admin/Moderator navigation and development preview links are removed; their legacy hash URLs return to Overview. The judge-facing app makes no `/api/staff` requests.
-- The main demo retains overview/dashboard, map, resource and village-need editing, local optimization, local NGO/transport partnership requests, projected impact and isolated disaster simulation. Simulation reset restores the scenario baseline.
-- Staff screens remain in the source for manual review, but are not part of the public app entry point. Their fixtures and browser-generated identity/permissions are explicitly labeled prototype-only, not authentication or production security.
-- Backend handoff requirements are documented in [ADMIN_FRONTEND_CONTRACT.md](../docs/ADMIN_FRONTEND_CONTRACT.md) and the existing data contract below.
-
-### Actual verification results
-
-- `npm.cmd test`: **29 passed, 0 failed**.
-- `npm.cmd run lint`: **passed**.
-- `npm.cmd run build`: **passed**; the production output has no StaffWorkspace chunk.
-- `npm.cmd run test:staff`: **passed**. Headless Edge exercised every public route, resource creation, a local partnership request, scenario demand change/reset, road blockage and inventory reduction; hidden staff routes; zero staff API requests; zero console/page errors; and widths 360, 390, 768, 1366 and 1920 CSS pixels.
-- Fresh synthetic overview captures: [desktop](./screenshots/sprint-overview-desktop.png) and [mobile](./screenshots/sprint-overview-mobile.png).
-
-### Data behavior and remaining limitations
-
-- Default content is synthetic. Optional Supabase access is read-only. User edits and partnership requests are browser-local; allocation recommendations are calculated by the local engine, not a live backend.
-- Live GIS, verified road events, routing and dispatch require team-leader data/API integration. The map draws route geometry only when supplied; missing routes remain unavailable. Current source has no live river feed, forecast, authoritative boundaries, or mission transaction API.
-- The staff gateway described in the contract is not implemented. Mock identities and permission checks provide no production security. No physical-device or assistive-technology audit was performed.
-
-### Changed files for manual review
-
-- Public UI: `src/App.jsx`, `src/App.css`, `src/Analytics.jsx`, `src/CommunityIntelligence.jsx`, `src/Missions.jsx`, `src/Overview.jsx`, `src/Records.jsx`, `src/ReliefMap.jsx`.
-- Staff prototype, contract and checks: `src/staff/` (all files), `src/staff.test.js`, `scripts/check-staff.mjs`, `docs/ADMIN_FRONTEND_CONTRACT.md`.
-- Project metadata and review artifacts: `package.json`, `package-lock.json`, `frontend-review/INTEGRATION.md`, and `frontend-review/screenshots/` (admin-users, moderator-mobile, sprint-overview-desktop, sprint-overview-mobile).
-
 ## Connecting the data owners' work
 
-App.jsx owns routing, read-only source selection, draft persistence and one memoized call to planDistribution per workspace change. Simulation.jsx owns a separate snapshot and calls that same engine. Connect additional observations at the normalized workspace boundary after fetchDemo resolves. Supply timestamps from the source. Draft edit times and observation times have different meanings.
+App.jsx owns hash navigation, read-only source selection, draft persistence and the workspace integration-hook lifecycle. `integrationService.js` loads packaged assets independently and creates a snapshot from normalized workspace records. Simulation.jsx recomputes a separate snapshot from its cloned scenario. Connect additional observations at the normalized workspace boundary after fetchDemo resolves. Supply timestamps from the source. Draft edit times and observation times have different meanings.
 
 | Concept | Contract used by the frontend |
 | --- | --- |
@@ -48,11 +17,48 @@ App.jsx owns routing, read-only source selection, draft persistence and one memo
 | Mission records | Optional missions with id, supplierId, transportProviderId, villageId, resourceType, quantity, status and createdAt. Supply history entries as status/time pairs. These records are read-only. Local requests retain the existing requests field and support legacy string IDs. New local reviews store snapshots, dates and history. |
 | Provenance | Supply updatedAt and source at observation/location level and updatedAt for the source dataset. Missing values display as unavailable. |
 
-This frontend branch does not yet consume the deployment catalog below. The separate deployment data package now provides a bounded OSM pilot road network and two 2020 ADM2 boundaries; local route results remain planning estimates, not backend-verified routes. No station series, verified routing service, or mission transaction API is configured. Existing synthetic village road access and conceptual supply connections remain distinct from the packaged GIS data. Replacing local mission transitions requires backend-confirmed responses, permission checks and reservation/dispatch contracts from the team leader. Leave the local simulation available separately.
+The frontend now consumes the deployment catalog below through an integration service. It loads roads, boundaries and population independently, shows per-asset loading/unavailable states, and passes packaged roads plus current workspace data into the adapter. The map displays packaged OSM roads and boundaries and draws route geometry only from an available adapter route result. No route request is currently supplied by the Supabase demo, so the deployed demo correctly reports routing unavailable; it does not draw connector paths. Local route results, when supplied, remain planning estimates, not backend-verified routes.
 
-Review the branch locally and run npm test, npm run lint and npm run build before team integration. Screenshots in screenshots/ depict synthetic data. No deployment or submission steps are part of this handoff.
+No station series, live routing service, risk observations, mission transaction API, dispatch confirmation or permission-enforcement API is configured. Existing synthetic village road access and local access changes remain distinct from the packaged GIS data and do not identify OSM ways. Partnership suggestions and request/review actions are demonstration-only browser state, not backend reservations or dispatch. The demo connection indicator and local UI must not be presented as production authentication or authorization. The backend/data owners need to supply the normalized `routeRequest` (`origin`/`destination` as `[latitude, longitude]`), optional named `routeScenarios` with OSM way or directed edge IDs in `blockedSegments`, and any supported risk/mission/dispatch records through the contracts in `docs/FINAL_INTEGRATION_GUIDE.md`.
 
-## Historical local verification (previous branch baseline)
+## Frontend adapter integration
+
+The app loads the packaged GIS assets through `src/services/integrationService.js` and memoizes the adapter snapshot at the workspace boundary. Dashboard population indicators consume the WorldPop asset; the map consumes the road and boundary assets; Optimization, Dashboard and Partnerships consume the adapter distribution; the simulator recomputes an isolated snapshot for scenario changes. Missing assets and route requests remain explicitly unavailable. Route distances are labeled as planning estimates, closures in local simulation are labeled synthetic/unverified, and local partnership requests do not reserve or dispatch resources. Admin and Moderator panels are not present in the primary navigation.
+
+## Current integration verification
+
+- `npm test`: 22 passed, 0 failed.
+- `node --test src/core/*.test.js`: 14 passed, 0 failed, including packaged road routing, directed restrictions, blocked-way alternatives and no-route handling.
+- `npm run lint`: passed.
+- `npm run build`: passed.
+- Browser smoke check: Overview, Map, Optimization, Partnerships and Simulation at 360, 390, 768, 1366 and 1920px (25 view/page combinations); no document horizontal overflow or browser console/page errors. Mobile navigation opened and closed, optimization produced its recommendation view, the map reported its missing route request without drawing a connector, and a simulated road blockage reset to baseline. Admin/Moderator links were absent from navigation.
+- Mobile tables now retain readable column widths and scroll within their container; the 360px dashboard and 1366px map screenshots were captured during verification.
+
+## Backend/API dependencies and remaining limitations
+
+- The existing demo supplies only organizations, villages, resources, needs and allocations. It currently has no normalized route request, so the map cannot show a calculated route.
+- Real route scenarios require engine input with origin/destination coordinates and `blockedSegments` containing processed OSM way IDs or directed edge IDs. The simulator's generic road-access toggle does not provide those IDs.
+- Risk observations/forecasts, mission transaction responses, reservation/dispatch confirmation and server-side authorization are not wired. Partnership requests and reviews remain local demonstration state.
+- The packaged OSM network is a bounded Sylhet pilot; the demo's synthetic village locations mostly fall outside it. No route result should be inferred for those villages.
+
+## Changed files for frontend adapter integration
+
+- `src/App.jsx`
+- `src/Overview.jsx`
+- `src/ReliefMap.jsx`
+- `src/Analytics.jsx`
+- `src/Missions.jsx`
+- `src/Simulation.jsx`
+- `src/App.css`
+- `src/services/integrationService.js`
+- `src/services/useWorkspaceIntegration.js`
+- `src/integrationService.test.js`
+- `docs/FINAL_INTEGRATION_GUIDE.md`
+- `frontend-review/INTEGRATION.md`
+
+Review the branch manually before team integration; the test, lint, build and browser results above are the actual local verification. Captured screens depict synthetic demonstration data. No deployment or submission steps are part of this handoff.
+
+## Local verification
 
 Dependency installation, ESLint, the production build and 20 Node tests passed. Headless desktop Chrome exercised nine pages at widths 360, 390, 768, 1024, 1366 and 1920. All 54 combinations fit the viewport. Checks covered both record forms, surplus details, encoded navigation URLs, local mission acceptance, optimization deep links, all eight simulation actions, six presets, reset isolation, unavailable map tiles, illustrative paths, empty search and unintended top-level zero text. A page-transition error during Leaflet zoom was fixed and retested. This run used the synthetic fallback. Live Supabase access, physical devices, assistive technology and field routing were outside the verified set.
 

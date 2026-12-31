@@ -1,10 +1,9 @@
-﻿import { useEffect, useState } from "react";
+﻿import { useEffect, useMemo, useState } from "react";
 import {
   MapContainer,
-  TileLayer,
+  CircleMarker, TileLayer,
   Marker,
   Tooltip,
-  Popup,
   Polyline,
   GeoJSON,
   useMap,
@@ -30,7 +29,8 @@ const layers = [
   "River stations",
   "Simulated road closures",
   "Transport providers",
-  "Routing engine paths",
+  "OSM road pilot",
+  "Engine-calculated routes",
   "Administrative boundaries",
 ];
 const icons = new Map();
@@ -54,7 +54,11 @@ function icon(state, glyph) {
     );
   return icons.get(key);
 }
-function Viewport({ points, fit, focus }) {
+import { createGeographicDataService } from "./services/geographicDataService";
+import { buildRoadGraph } from "./core/graphBuilder";
+import { calculateRoute } from "./core/routingEngine";
+const geo = createGeographicDataService();
+function Viewport({ points, fit, focus, target }) {
   const map = useMap();
   const coords = JSON.stringify(points);
   useEffect(() => {
@@ -70,6 +74,9 @@ function Viewport({ points, fit, focus }) {
   useEffect(() => {
     if (focus) map.panTo(focus.split(",").map(Number), { animate: false });
   }, [map, focus]);
+  useEffect(() => {
+    if (target) map.setView(target.position, 14, { animate: false });
+  }, [map, target, coords]);
   return null;
 }
 
@@ -113,20 +120,19 @@ function Locations({ entries, select }) {
         }}
       >
         <Tooltip>{label}</Tooltip>
-        {!clustered && <Popup><strong>{e.item.name}</strong><p>{e.state}{e.labels.includes("Simulated road closure") ? " · Simulated road closure" : ""}</p><button onClick={()=>document.getElementById("location-detail")?.scrollIntoView({block:"start"})}>View location details</button></Popup>}
       </Marker>
     );
   });
 }
 
-function Details({ entry, plan, choose }) {
+function Details({ entry, plan }) {
   const { item, rows, kind } = entry,
     link = directions(item);
   const boat =
     item.roadStatus === "blocked" ||
     rows.some((r) => r.access === "Boat required");
   return (
-    <section className="detail" id="location-detail">
+    <section className="detail">
       <small>{kind.toUpperCase()}</small>
       <h2>{item.name}</h2>
       <p>
@@ -136,7 +142,14 @@ function Details({ entry, plan, choose }) {
       </p>
       {kind === "Village" && (
         <>
-          <p>Simulated road access · {item.roadStatus || "Unavailable"}</p>
+          <p>
+            Road access ·{" "}
+            {item.roadStatus === "blocked"
+              ? item.roadStatusVerified === true && item.roadStatusSource
+                ? "Reported closure · " + item.roadStatusSource
+                : "Simulated closure · not verified"
+              : item.roadStatus || "Unavailable"}
+          </p>
           {rows.map((r) => (
             <div key={r.id}>
               <h3>
@@ -150,7 +163,6 @@ function Details({ entry, plan, choose }) {
                 {Math.max(0, r.qty - r.allocated)} · Excess{" "}
                 {Math.max(0, r.allocated - r.qty)} {units[r.type]}
               </p>
-              {r.qty > r.allocated && <a className="cta" href="#optimization/run" onClick={()=>choose(r.type)}>Optimize {r.type.toLowerCase()} allocation</a>}
               {r.sources?.map((s, i) => (
                 <p key={i}>
                   {s.owner} · {s.quantity} {units[r.type]} ·{" "}
@@ -239,15 +251,417 @@ const defaults = {
   resource: "All",
   urgency: "All",
 };
-export default function ReliefMap({ data, plan, choose }) {
+function routePositions(route) {
+  const coordinates = route?.geometry?.coordinates;
+  if (route?.geometry?.type !== "LineString" || !Array.isArray(coordinates)) {
+    return null;
+  }
+  const points = coordinates.map((point) =>
+    Array.isArray(point) &&
+    point.length >= 2 &&
+    Number.isFinite(point[0]) &&
+    Number.isFinite(point[1]) &&
+    Math.abs(point[1]) <= 90 &&
+    Math.abs(point[0]) <= 180
+      ? [point[1], point[0]]
+      : null,
+  );
+  return points.length >= 2 && points.every(Boolean) ? points : null;
+}
+
+export default function ReliefMap({
+  data,
+  plan,
+  integration,
+  integrationAssets,
+}) {
   const [filters, filter] = useState(defaults),
-    [visible, toggle] = useState(layers.slice(0, 9)),
+    [visible, toggle] = useState([
+      ...layers.slice(0, 8),
+      "OSM road pilot",
+      "Engine-calculated routes",
+    ]),
     [selected, select] = useState(""),
     [fit, refit] = useState(0),
     [full, expand] = useState(false),
     [tiles, setTiles] = useState("Loading basemap…");
   const enabled = (l) => visible.includes(l);
   const set = (k, v) => filter({ ...filters, [k]: v });
+  const entries = mapEntries(data, filters, enabled);
+  const active = entries.find((e) => e.key === selected);
+  const districts = [
+    ...new Set(
+      [
+        ...data.villages,
+        ...data.organizations,
+        ...(data.riverStations || []),
+      ].map((x) => x.district || "Unspecified"),
+    ),
+  ];
+  const roadAsset = integrationAssets.roads;
+  const roads = roadAsset.status === "ready" ? roadAsset.data.ways : [];
+  const boundaryAsset = integrationAssets.boundaries;
+  const boundaries =
+    boundaryAsset.status === "ready" ? boundaryAsset.data : null;
+  const roadLines = roads
+    .map((way) => ({
+      id: String(way.id),
+      points: way.geometry.map((point) => [point.lat, point.lon]),
+    }))
+    .filter(
+      (way) =>
+        way.points.length > 1 &&
+        way.points.every(
+          (point) =>
+            Number.isFinite(point[0]) &&
+            Number.isFinite(point[1]) &&
+            Math.abs(point[0]) <= 90 &&
+            Math.abs(point[1]) <= 180,
+        ),
+    );
+  const [index, setIndex] = useState(null);
+  const [target, locate] = useState(null);
+  const [blocked, block] = useState(false);
+  const [facilities, setFacilities] = useState([]);
+  useEffect(() => {
+    let active = true;
+    geo.load("nationalLocations").then(r => {
+      if (active) setIndex((r.data?.records ?? []).filter(row => row.name && Array.isArray(row.position)));
+    });
+    geo.load("pilotFacilities").then(r => {
+      if (active) setFacilities(r.data?.records ?? []);
+    });
+    return () => { active = false; };
+  }, []);
+  const hits = useMemo(() => {
+    const q = filters.search.trim().normalize().toLowerCase();
+    if (!q || !index) return [];
+    const matches = geo.searchLocations(index, q);
+    const exact = r => [r.name,r.nameBn].some(n => n?.normalize().toLowerCase() === q);
+    return matches.sort((a,b) => Number(exact(b))-Number(exact(a))).slice(0,6);
+  }, [filters.search, index]);
+  const graph = useMemo(() => roadAsset.status === "ready" && !data.routeRequest
+    ? buildRoadGraph(roadAsset.data.ways) : null, [roadAsset, data.routeRequest]);
+  const pilot = useMemo(() => graph && calculateRoute(graph, {
+    origin: [25.0714052,91.3992214], destination: [25.0749511,91.4109967],
+    algorithm: "astar", maxSnapDistanceKm: 0.01, blockedSegments: blocked ? ["583275402"] : []
+  }), [graph, blocked]);
+  const routeState = pilot ? { status: "ready", data: { primary: pilot, alternatives: [], scenarios: [] } } : integration.routing;
+  const routeData =
+    routeState.status === "ready" ? routeState.data : null;
+  const routeLines = [];
+  const addRoute = (route, role, label, key) => {
+    const points = routePositions(route);
+    if (route.status === "ok" && points) {
+      routeLines.push({
+        key,
+        role,
+        points,
+        label:
+          label +
+          " · " +
+          route.algorithm +
+          " · " +
+          route.totalDistanceKm.toFixed(2) +
+          " km · planning estimate",
+      });
+    }
+  };
+  if (routeData) {
+    addRoute(routeData.primary, "Primary", "Primary route", "primary");
+    const primaryEdges = routeData.primary.edgeIds?.join("|");
+    let alternativeIndex = 0;
+    routeData.alternatives.forEach((route) => {
+      if (route.edgeIds?.join("|") !== primaryEdges) {
+        alternativeIndex += 1;
+        addRoute(
+          route,
+          "Alternative",
+          "Alternative route " + alternativeIndex,
+          "alternative-" + alternativeIndex,
+        );
+      }
+    });
+    routeData.scenarios.forEach(({ scenario, route }, index) => {
+      addRoute(
+        route,
+        "Scenario",
+        "Synthetic scenario · " + (scenario.name || index + 1),
+        "scenario-" + index,
+      );
+    });
+  }
+  useEffect(() => {
+    const close = (e) => {
+      if (e.key === "Escape") expand(false);
+    };
+    window.addEventListener("keydown", close);
+    return () => window.removeEventListener("keydown", close);
+  }, []);
+  return (
+    <section className={full ? "map-work expanded" : "map-work"}>
+      <div className="sectionhead">
+        <h2>Response area</h2>
+        <div className="filters">
+          <button
+            className="quiet"
+            onClick={() => {
+              select("");
+              locate(null); refit(fit + 1);
+            }}
+          >
+            Fit to area
+          </button>
+          <button onClick={() => expand(!full)}>
+            {full ? "Exit full map" : "Full map view"}
+          </button>
+        </div>
+      </div>
+      <div className="fields">
+        <label>
+          Find location
+          <input
+            type="search"
+            value={filters.search}
+            placeholder="Village, organization or place"
+            onChange={(e) => {locate(null); set("search", e.target.value)}}
+          />
+        </label>
+        {[
+          ["District", "district", districts],
+          ["Resource", "resource", categories],
+          ["Urgency", "urgency", ["Normal", "High", "Critical"]],
+        ].map(([label, k, options]) => (
+          <label key={k}>
+            {label}
+            <select value={filters[k]} onChange={(e) => set(k, e.target.value)}>
+              {["All", ...options].map((v) => (
+                <option key={v}>{v}</option>
+              ))}
+            </select>
+          </label>
+        ))}
+      </div>
+      <details className="layer-panel">
+        <summary>Map layers · {visible.length} enabled</summary>
+        <div className="layers">
+          {layers.map((l) => (
+            <label key={l}>
+              <input
+                type="checkbox"
+                checked={enabled(l)}
+                onChange={() =>
+                  toggle(
+                    enabled(l)
+                      ? visible.filter((v) => v !== l)
+                      : [...visible, l],
+                  )
+                }
+              />
+              {l}
+            </label>
+          ))}
+        </div>
+        {!data.riverStations?.length && <p>River observations unavailable.</p>}
+        {roadAsset.status !== "ready" && roadAsset.status !== "loading" && (
+          <p>Road dataset unavailable: {roadAsset.reason}</p>
+        )}
+        {boundaryAsset.status !== "ready" &&
+          boundaryAsset.status !== "loading" && (
+            <p>Administrative boundaries unavailable: {boundaryAsset.reason}</p>
+          )}
+      </details>
+      {filters.search.trim() && <div className="filters" aria-label="Bangladesh places">
+        {hits.map(r => <button className="quiet" key={r.id} onClick={() => locate(r)}>
+          {r.name} · {r.adm2?.name || r.type}
+        </button>)}
+        {!hits.length && <span role="status">{!index ? "Loading places…" : index.length ? "No matching mapped place" : "Place index unavailable"}</span>}
+      </div>}
+      {target && <p role="status">{target.name} · OSM location only. Routing covers the Sunamganj pilot.
+        {geo.nearestFacilities(facilities,target.position,3).filter(f=>f.distanceKm<20).map(f=>
+          <span key={f.id}> · {f.name || f.type} ({f.distanceKm.toFixed(1)} km straight line, status unknown)</span>)}</p>}
+      {pilot && <div className="filters"><button className="quiet" onClick={()=>locate({position:[25.073,91.405],name:"Sunamganj pilot"})}>View pilot route</button>
+        <button aria-pressed={blocked} onClick={()=>block(!blocked)}>{blocked ? "Restore pilot road" : "Simulate pilot road closure"}</button>
+        <span>Sunamganj example · {pilot.status==="ok" ? pilot.totalDistanceKm.toFixed(2)+" km" : "No route"}</span></div>}
+      <MapContainer
+        center={[25.045, 91.48]}
+        zoom={10}
+        zoomAnimation={false}
+        fadeAnimation={false}
+        markerZoomAnimation={false}
+        scrollWheelZoom={full}
+        className="map"
+      >
+        {target && <CircleMarker center={target.position} radius={8}><Tooltip permanent>{target.name}</Tooltip></CircleMarker>}
+        <Viewport target={target}
+          points={[
+            ...entries.map((e) => position(e.item)).filter(Boolean),
+            ...(enabled("OSM road pilot")
+              ? roadLines.flatMap((road) => road.points)
+              : []),
+            ...(enabled("Engine-calculated routes")
+              ? routeLines.flatMap((route) => route.points)
+              : []),
+          ]}
+          fit={fit}
+          focus={position(active?.item)?.join(",")}
+        />
+        <TileLayer
+          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'
+          url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+          eventHandlers={{
+            load: () => setTiles((t) => (t.startsWith("Some") ? t : "")),
+            tileerror: () =>
+              setTiles(
+                "Some basemap tiles are unavailable. Use the location directory.",
+              ),
+          }}
+        />
+        {enabled("Administrative boundaries") && boundaries && (
+          <GeoJSON data={boundaries} />
+        )}
+        {enabled("OSM road pilot") &&
+          roadLines.map((road) => (
+            <Polyline
+              key={road.id}
+              positions={road.points}
+              pathOptions={{
+                color: "#667b86",
+                opacity: 0.7,
+                weight: 2,
+              }}
+              interactive={false}
+            />
+          ))}
+        {enabled("Engine-calculated routes") &&
+          routeLines.map((route) => (
+            <Polyline
+              key={route.key}
+              positions={route.points}
+              pathOptions={{
+                color:
+                  route.role === "Primary"
+                    ? "#157154"
+                    : route.role === "Alternative"
+                      ? "#17679c"
+                      : "#a66c08",
+                weight: route.role === "Primary" ? 5 : 4,
+                dashArray: route.role === "Primary" ? undefined : "7 6",
+              }}
+            >
+              <Tooltip sticky>{route.label}</Tooltip>
+            </Polyline>
+          ))}
+        <Locations entries={entries} select={select} />
+      </MapContainer>
+      <div className="legend">
+        {Object.entries(states).map(([k, [s, c]]) => (
+          <span key={k}>
+            <b style={{ color: c }}>{s}</b> {k}
+          </span>
+        ))}
+        {enabled("OSM road pilot") && (
+          <span>
+            <b style={{ color: "#667b86" }}>━</b> OSM pilot road geometry
+          </span>
+        )}
+        {routeLines.map((route) => (
+          <span key={route.key}>
+            <b
+              style={{
+                color:
+                  route.role === "Primary"
+                    ? "#157154"
+                    : route.role === "Alternative"
+                      ? "#17679c"
+                      : "#a66c08",
+              }}
+            >
+              ━
+            </b>{" "}
+            {route.role} route · estimate
+          </span>
+        ))}
+      </div>
+      {tiles && <p role="status">{tiles}</p>}
+      {roadAsset.status === "loading" && (
+        <p role="status">Loading the OSM road pilot…</p>
+      )}
+      {roadAsset.status === "unavailable" && (
+        <p role="alert">Road map data unavailable: {roadAsset.reason}</p>
+      )}
+      {roadAsset.status === "ready" && (
+        <p className="note">
+          {roads.length} OSM pilot ways · {roadAsset.data.metadata.attribution} ·
+          source roads only; blockage and route safety are not verified.
+        </p>
+      )}
+      {boundaryAsset.status === "ready" &&
+        enabled("Administrative boundaries") && (
+          <p className="note">
+            {boundaries.features.length} administrative boundaries ·{" "}
+            {boundaries.metadata.attribution} · {boundaries.metadata.license}
+          </p>
+        )}
+      {routeState.status === "unavailable" && (
+        <p role="status">
+          Routing unavailable:{" "}
+          {roadAsset.status === "unavailable"
+            ? roadAsset.reason
+            : roadAsset.status === "loading"
+              ? "Road dataset is still loading"
+              : !data.routeRequest
+                ? "No route request was supplied by this workspace"
+                : routeState.reason}
+          . No direct connector paths are fabricated.
+        </p>
+      )}
+      {routeData && routeData.primary.status !== "ok" && (
+        <p role="status">
+          Routing engine result: {routeData.primary.status}
+          {routeData.primary.reason ? " · " + routeData.primary.reason : ""}
+        </p>
+      )}
+      {routeData?.primary.status === "ok" && (
+        <p className="note">
+          Primary route · {routeData.primary.totalDistanceKm.toFixed(2)} km ·{" "}
+          {routeData.primary.estimatedDurationMinutes.toFixed(0)} min estimated.
+          All routes are planning estimates, not verified navigation.
+        </p>
+      )}
+      <div className="sectionhead">
+        <h3>Location directory · {entries.length}</h3>
+        <button
+          className="quiet"
+          onClick={() => {
+            filter(defaults);
+            select("");
+          }}
+        >
+          Reset filters
+        </button>
+      </div>
+      <div className="directory">
+        {entries.map((e) => (
+          <button
+            className="quiet"
+            aria-pressed={selected === e.key}
+            key={e.key}
+            onClick={() => select(e.key)}
+          >
+            {e.item.name} · {e.state}
+            {e.labels.length ? " · " + e.labels.join(", ") : ""}
+          </button>
+        ))}
+      </div>
+      {!entries.length && <p>No locations match these filters and layers.</p>}
+      {active && <Details entry={active} plan={plan} />}
+    </section>
+  );
+}
+
+
+function mapEntries(data, filters, enabled) {
   const typeMatch = (r) =>
     filters.resource === "All" || r.type === filters.resource;
   const entries = [];
@@ -290,7 +704,13 @@ export default function ReliefMap({ data, plan, choose }) {
           ? "Organization"
           : "Unknown";
       const blocked =
-        village && item.roadStatus === "blocked" && enabled("Simulated road closures");
+        village &&
+        item.roadStatus === "blocked" &&
+        enabled("Simulated road closures");
+      const closureLabel =
+        item.roadStatusVerified === true && item.roadStatusSource
+          ? "Reported closure"
+          : "Simulated closure · not verified";
       const shortage =
         rows.some((r) => coverage(r) === "Critical shortage") &&
         enabled("Critical shortages");
@@ -316,7 +736,7 @@ export default function ReliefMap({ data, plan, choose }) {
         rows,
         state,
         labels: [
-          blocked && "Simulated road closure",
+          blocked && closureLabel,
           supply && "Available inventory",
           transport && item.transportType,
           shortage && "Critical shortage",
@@ -325,231 +745,5 @@ export default function ReliefMap({ data, plan, choose }) {
       });
     }
   }
-  const active = entries.find((e) => e.key === selected);
-  const districts = [
-    ...new Set(
-      [
-        ...data.villages,
-        ...data.organizations,
-        ...(data.riverStations || []),
-      ].map((x) => x.district || "Unspecified"),
-    ),
-  ];
-  const routes = (data.routes || [])
-    .map((r) => {
-      const points =
-        r.geometry?.type === "LineString" &&
-        Array.isArray(r.geometry.coordinates)
-          ? r.geometry.coordinates.map((p) =>
-              Array.isArray(p) ? position({ position: [p[1], p[0]] }) : null,
-            )
-          : null;
-      const dest = data.villages.find((v) => v.id === r.destinationId),
-        source = data.organizations.find((o) => o.id === r.originId);
-      if (!points?.length || points.length < 2 || !points.every(Boolean))
-        return null;
-      return {
-        ...r,
-        points,
-        label: [
-          r.status,
-          r.transportMode,
-          r.verified ? "Verified geometry" : "Unverified geometry",
-          Number.isFinite(r.distanceKm) && r.distanceKm + " km",
-          Number.isFinite(r.durationMinutes) && r.durationMinutes + " min",
-          r.costLabel,
-        ]
-          .filter(Boolean)
-          .join(" · "),
-        dest,
-        source,
-      };
-    })
-    .filter(Boolean);
-  const lines = routes.filter(
-    (r) =>
-      (filters.district === "All" ||
-        (r.dest?.district || "Unspecified") === filters.district) &&
-      (!filters.search ||
-        [r.dest?.name, r.source?.name].some((s) =>
-          s?.toLowerCase().includes(filters.search.toLowerCase()),
-        )) &&
-      ((filters.resource === "All" && filters.urgency === "All") ||
-        data.needs.some(
-          (n) =>
-            n.owner === r.dest?.name &&
-            typeMatch(n) &&
-            (filters.urgency === "All" || n.urgency === filters.urgency),
-        )),
-  );
-  useEffect(() => {
-    const close = (e) => {
-      if (e.key === "Escape") expand(false);
-    };
-    window.addEventListener("keydown", close);
-    return () => window.removeEventListener("keydown", close);
-  }, []);
-  return (
-    <section className={full ? "map-work expanded" : "map-work"}>
-      <div className="sectionhead">
-        <h2>Response area</h2>
-        <div className="filters">
-          <button
-            className="quiet"
-            onClick={() => {
-              select("");
-              refit(fit + 1);
-            }}
-          >
-            Fit to area
-          </button>
-          <button onClick={() => expand(!full)}>
-            {full ? "Exit full map" : "Full map view"}
-          </button>
-        </div>
-      </div>
-      <div className="filters"><button className="quiet" onClick={()=>{const candidate=entries.find(e=>e.kind==="Village" && e.state==="Critical shortage") || entries.find(e=>e.kind==="Village" && e.rows.some(r=>r.qty>r.allocated)); if(candidate){select(candidate.key);requestAnimationFrame(()=>document.getElementById("location-detail")?.scrollIntoView({block:"start"}));}}} disabled={!entries.some(e=>e.kind==="Village" && e.rows.some(r=>r.qty>r.allocated))}>Inspect a resource shortage</button></div>
-      <div className="fields">
-        <label>
-          Find location
-          <input
-            type="search"
-            value={filters.search}
-            placeholder="Village or organization"
-            onChange={(e) => set("search", e.target.value)}
-          />
-        </label>
-        {[
-          ["District", "district", districts],
-          ["Resource", "resource", categories],
-          ["Urgency", "urgency", ["Normal", "High", "Critical"]],
-        ].map(([label, k, options]) => (
-          <label key={k}>
-            {label}
-            <select value={filters[k]} onChange={(e) => set(k, e.target.value)}>
-              {["All", ...options].map((v) => (
-                <option key={v}>{v}</option>
-              ))}
-            </select>
-          </label>
-        ))}
-      </div>
-      <details className="layer-panel">
-        <summary>Map layers · {visible.length} enabled</summary>
-        <div className="layers">
-          {layers.map((l) => (
-            <label key={l}>
-              <input
-                type="checkbox"
-                checked={enabled(l)}
-                onChange={() =>
-                  toggle(
-                    enabled(l)
-                      ? visible.filter((v) => v !== l)
-                      : [...visible, l],
-                  )
-                }
-              />
-              {l}
-            </label>
-          ))}
-        </div>
-        {!data.riverStations?.length && <p>River observations unavailable.</p>}
-        {!data.boundaries && <p>Administrative boundaries unavailable.</p>}
-      </details>
-      <MapContainer
-        center={[25.045, 91.48]}
-        zoom={10}
-        zoomAnimation={false}
-        fadeAnimation={false}
-        markerZoomAnimation={false}
-        scrollWheelZoom={full}
-        className="map"
-      >
-        <Viewport
-          points={[
-            ...entries.map((e) => position(e.item)).filter(Boolean),
-            ...(enabled("Routing engine paths")
-              ? lines.flatMap((r) => r.points)
-              : []),
-          ]}
-          fit={fit}
-          focus={position(active?.item)?.join(",")}
-        />
-        <TileLayer
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'
-          url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
-          eventHandlers={{
-            load: () => setTiles((t) => (t.startsWith("Some") ? t : "")),
-            tileerror: () =>
-              setTiles(
-                "Some basemap tiles are unavailable. Use the location directory.",
-              ),
-          }}
-        />
-        {enabled("Administrative boundaries") && data.boundaries && (
-          <GeoJSON data={data.boundaries} />
-        )}
-        {enabled("Routing engine paths") &&
-          lines.map((r) => (
-            <Polyline
-              key={r.id}
-              positions={r.points}
-              pathOptions={{
-                color:
-                  r.status === "blocked"
-                    ? "#b12838"
-                    : r.transportMode === "boat"
-                      ? "#17679c"
-                      : "#157154",
-                dashArray: r.verified ? undefined : "7 6",
-              }}
-            >
-              <Tooltip sticky>{r.label}</Tooltip>
-            </Polyline>
-          ))}
-        <Locations entries={entries} select={select} />
-      </MapContainer>
-      <div className="legend">
-        {Object.entries(states).map(([k, [s, c]]) => (
-          <span key={k}>
-            <b style={{ color: c }}>{s}</b> {k}
-          </span>
-        ))}
-      </div>
-      {tiles && <p role="status">{tiles}</p>}
-      {enabled("Routing engine paths") && (
-        <p>
-          {lines.length ? "Routing-engine geometry. Dashed paths are unverified. Flood safety requires field confirmation." : routes.length ? "No routing-engine paths match these filters." : "No routing-engine geometry supplied. Routes are unavailable."}
-        </p>
-      )}
-      <div className="sectionhead">
-        <h3>Location directory · {entries.length}</h3>
-        <button
-          className="quiet"
-          onClick={() => {
-            filter(defaults);
-            select("");
-          }}
-        >
-          Reset filters
-        </button>
-      </div>
-      <div className="directory">
-        {entries.map((e) => (
-          <button
-            className="quiet"
-            aria-pressed={selected === e.key}
-            key={e.key}
-            onClick={() => select(e.key)}
-          >
-            {e.item.name} · {e.state}
-            {e.labels.length ? " · " + e.labels.join(", ") : ""}
-          </button>
-        ))}
-      </div>
-      {!entries.length && <p>No locations match these filters and layers.</p>}
-      {active && <Details entry={active} plan={plan} choose={choose} />}
-    </section>
-  );
+  return entries;
 }

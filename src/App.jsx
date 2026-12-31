@@ -1,4 +1,4 @@
-﻿import { lazy, Suspense, useState, useEffect, useMemo } from "react";
+﻿import { lazy, Suspense, useState, useEffect } from "react";
 import {
   Activity,
   Boxes,
@@ -10,6 +10,8 @@ import {
   MapPin,
   Menu,
   Route,
+  Shield,
+  ClipboardCheck,
   Waypoints,
   X,
 } from "lucide-react";
@@ -19,8 +21,10 @@ import Overview from "./Overview";
 import Missions from "./Missions";
 import Boundary from "./Boundary";
 const Simulation = lazy(() => import("./Simulation"));
+const AdminPanel = lazy(() => import("./AdminPanel"));
+const ModeratorPanel = lazy(() => import("./ModeratorPanel"));
 import { fetchDemo } from "./supabase.js";
-import { planDistribution } from "./engine.js";
+import { useWorkspaceIntegration } from "./services/useWorkspaceIntegration.js";
 import "./App.css";
 const MapView = lazy(() => import("./ReliefMap"));
 const Analytics = lazy(() =>
@@ -36,9 +40,11 @@ const pages = [
   ["Partnerships", Handshake],
   ["Simulation", Activity],
   ["Reports", FileBarChart2],
+  ["Admin panel", Shield],
+  ["Moderator panel", ClipboardCheck],
 ];
 const descriptions = [
-  "Coordinate available stock, transport and village needs in one response plan.",
+  "From Flood Intelligence to Coordinated Action.",
   "Track inventory, demand and allocation across the response area.",
   "Inspect village shortages and organization locations.",
   "Manage participating organizations and their available inventory.",
@@ -47,6 +53,8 @@ const descriptions = [
   "Connect relief supplies with local transport capacity.",
   "Explore disruptions and resource changes in an isolated scenario.",
   "Review coverage, distribution efficiency and available resources.",
+  "Review organization, inventory, demand and data-source summaries.",
+  "Review browser-local partnership requests and projected allocations.",
 ];
 function route() {
   return (
@@ -96,7 +104,7 @@ function load() {
   }
   return null;
 }
-function PublicApp() {
+function App() {
   const [page, go] = useState(route),
     [mobile, menu] = useState(false),
     [workspace, setWorkspace] = useState(load),
@@ -128,7 +136,16 @@ function PublicApp() {
     return () => controller.abort();
   }, [revision]);
   const data = workspace || backend.data || initial;
-  const plan = useMemo(() => planDistribution(data), [data]);
+  const { assets: integrationAssets, snapshot: integration } =
+    useWorkspaceIntegration(data);
+  const plan = integration.distribution.data;
+  const source = workspace
+    ? "Browser draft"
+    : backend.state === "online"
+      ? "Supabase demo"
+      : backend.state === "loading"
+        ? "Connecting"
+        : "Bundled demo";
   function resetDemo() {
     if (
       workspace &&
@@ -198,7 +215,7 @@ function PublicApp() {
               aria-current={p === page ? "page" : undefined}
             >
               <Icon size={18} />
-              {p === "Reports" ? "Projected impact" : p}
+              {p}
             </a>
           ))}
         </nav>
@@ -225,10 +242,10 @@ function PublicApp() {
         </div>
         <header className="heading">
           <small>RELIEFSYNC &nbsp; / &nbsp; FIELD OPERATIONS</small>
-          <h1>{page === "Overview" ? "Operations overview" : page === "Reports" ? "Projected impact" : page}</h1>
+          <h1>{page === "Overview" ? "Operations overview" : page}</h1>
           <p>{descriptions[pages.findIndex(([p]) => p === page)]}</p>
         </header>
-        <details className="source-details"><summary>Dataset and local edits</summary><div className="note" role="status">
+        <div className="note" role="status">
           {backend.state === "online"
             ? "Supabase: connected to the read-only synthetic dataset."
             : backend.state === "loading"
@@ -243,6 +260,26 @@ function PublicApp() {
             Reload demo data
           </button>
         </div>
+        <details className="provenance">
+          <summary>Data sources and limitations</summary>
+          <ul>
+            {Object.entries(integration.disclosures).map(([key, value]) => (
+              <li key={key}>
+                <b>{key}:</b> {value}
+              </li>
+            ))}
+          </ul>
+          <ul>
+            {integration.sources.map((item, index) => (
+              <li key={item.name + index}>
+                <a href={item.url} target="_blank" rel="noopener noreferrer">
+                  {item.name}
+                </a>{" "}
+                · {item.attribution}
+                {item.license ? " · " + item.license : ""}
+              </li>
+            ))}
+          </ul>
         </details>
         {notice && (
           <div className="notice" role="status">
@@ -260,11 +297,13 @@ function PublicApp() {
               </section>
             }
           >
-            {page === "Overview" && <Overview {...{ data, plan }} />}
+            {page === "Overview" && (
+              <Overview {...{ data, plan, source, integrationAssets }} />
+            )}
             {["Dashboard", "Optimization", "Reports"].includes(page) && (
               <Analytics
                 key={page}
-                {...{ page, data, category, choose, plan }}
+                {...{ page, data, category, choose, plan, integration }}
               />
             )}
             {["Resources", "Village needs"].includes(page) && (
@@ -274,15 +313,34 @@ function PublicApp() {
                 {...{ data, save }}
               />
             )}
-            {page === "Disaster map" && <MapView {...{ data, plan, choose }} />}
-            {page === "Simulation" && <Simulation data={data} />}
-            {page === "Partnerships" && <Missions {...{ data, plan, save }} />}
+            {page === "Disaster map" && (
+              <MapView {...{ data, plan, integration, integrationAssets }} />
+            )}
+            {page === "Simulation" && (
+              <Simulation data={data} integrationAssets={integrationAssets} />
+            )}
+            {page === "Partnerships" && (
+              <Missions {...{ data, plan, save, integration }} />
+            )}
+            {page === "Admin panel" && (
+              <AdminPanel
+                {...{
+                  data,
+                  plan,
+                  integration,
+                  integrationAssets,
+                  source,
+                  backendState: backend.state,
+                }}
+              />
+            )}
+            {page === "Moderator panel" && (
+              <ModeratorPanel {...{ data, plan, save }} />
+            )}
           </Suspense>
         </Boundary>
       </main>
     </div>
   );
 }
-export default function App() {
-  return <PublicApp />;
-}
+export default App;

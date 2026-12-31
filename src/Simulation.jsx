@@ -1,6 +1,6 @@
 ﻿import { useMemo, useState } from "react";
 import { categories, units, metrics } from "./data";
-import { planDistribution } from "./engine";
+import { createWorkspaceSnapshot } from "./services/integrationService";
 
 const actions = [
   "Increase village demand",
@@ -33,10 +33,15 @@ function Select({ label, value, values, onChange }) {
   );
 }
 
-export default function Simulation({ data }) {
+export default function Simulation({ data, integrationAssets }) {
   const [base, setBase] = useState(null),
     [scenario, setScenario] = useState(null);
   const current = scenario || data;
+  const integration = useMemo(
+    () => createWorkspaceSnapshot(current, integrationAssets),
+    [current, integrationAssets],
+  );
+  const plan = integration.distribution.data;
   const [action, choose] = useState(actions[0]),
     [village, place] = useState(data.villages[0]?.name || ""),
     [owner, agency] = useState(data.organizations[0]?.name || "");
@@ -44,7 +49,6 @@ export default function Simulation({ data }) {
     [amount, quantity] = useState("10"),
     [busy, wait] = useState(false),
     [message, notify] = useState("");
-  const plan = useMemo(() => planDistribution(current), [current]);
   const villageAction = [
     actions[0],
     actions[1],
@@ -185,14 +189,14 @@ export default function Simulation({ data }) {
             notify("");
           }}
         >
-          Observed Data
+          Exit simulation
         </button>
         <button disabled={busy || !!scenario} onClick={start}>
           Simulation Mode
         </button>
       </div>
       <section>
-        <h2>{scenario ? "Simulation Mode" : "Observed Data"}</h2>
+        <h2>{scenario ? "Simulation Mode" : "Baseline projection"}</h2>
         <p>
           {scenario
             ? "Scenario changes apply only to this isolated session."
@@ -315,6 +319,43 @@ export default function Simulation({ data }) {
             </tbody>
           </table>
         </div>
+      </section>
+      <section>
+        <h2>Routing impact</h2>
+        <p className="note">
+          Road-access changes in this simulator affect distribution constraints
+          only. They are not verified closures and are not mapped to OSM way
+          IDs; routing changes require an explicit route scenario with
+          `blockedSegments`.
+        </p>
+        {integration.routing.status === "ready" ? (
+          <>
+            <p>
+              The supplied route request and scenarios are planning estimates,
+              not verified navigation.
+            </p>
+            <p>
+              Primary route · {integration.routing.data.primary.status}
+              {integration.routing.data.primary.status === "ok" &&
+                " · " +
+                  integration.routing.data.primary.totalDistanceKm.toFixed(2) +
+                  " km"}
+            </p>
+            {integration.routing.data.scenarios.map(({ scenario: routeScenario, route }) => (
+              <p key={routeScenario.name || JSON.stringify(routeScenario)}>
+                {routeScenario.name || "Scenario"} · {route.status}
+                {route.status === "ok" &&
+                  " · " + route.totalDistanceKm.toFixed(2) + " km"}
+              </p>
+            ))}
+          </>
+        ) : (
+          <p>
+            {integration.routing.reason}. This simulator changes local access
+            constraints only; simulated closures are not verified events and no
+            route geometry is generated without a route request.
+          </p>
+        )}
       </section>
     </>
   );
