@@ -1,4 +1,4 @@
-﻿import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   MapContainer,
   CircleMarker, TileLayer,
@@ -100,8 +100,8 @@ function Locations({ entries, select }) {
     const e = group[0],
       clustered = group.length > 1;
     const label = clustered
-      ? group.length + " locations · zoom in"
-      : [e.item.name, e.state, ...e.labels].join(" · ");
+      ? group.length + " locations Â· zoom in"
+      : [e.item.name, e.state, ...e.labels].join(" Â· ");
     return (
       <Marker
         key={key}
@@ -110,7 +110,7 @@ function Locations({ entries, select }) {
         alt={label}
         icon={icon(
           e.state,
-          clustered ? String(group.length) : e.kind === "Station" ? "≈" : null,
+          clustered ? String(group.length) : e.kind === "Station" ? "â‰ˆ" : null,
         )}
         eventHandlers={{
           click: () =>
@@ -136,36 +136,36 @@ function Details({ entry, plan }) {
       <small>{kind.toUpperCase()}</small>
       <h2>{item.name}</h2>
       <p>
-        {item.district || "District unavailable"} ·{" "}
-        {item.upazila || item.place || "Locality unavailable"} ·{" "}
+        {item.district || "District unavailable"} Â·{" "}
+        {item.upazila || item.place || "Locality unavailable"} Â·{" "}
         {position(item)?.join(", ") || "Coordinates unavailable"}
       </p>
       {kind === "Village" && (
         <>
           <p>
-            Road access ·{" "}
+            Road access Â·{" "}
             {item.roadStatus === "blocked"
               ? item.roadStatusVerified === true && item.roadStatusSource
-                ? "Reported closure · " + item.roadStatusSource
-                : "Simulated closure · not verified"
+                ? "Reported closure Â· " + item.roadStatusSource
+                : "Simulated closure Â· not verified"
               : item.roadStatus || "Unavailable"}
           </p>
           {rows.map((r) => (
             <div key={r.id}>
               <h3>
-                {r.type} · {coverage(r)}
+                {r.type} Â· {coverage(r)}
               </h3>
               <p>
-                {r.urgency} priority · {r.access}
+                {r.urgency} priority Â· {r.access}
               </p>
               <p>
-                Demand {r.qty} · Existing allocation {r.allocated} · Shortage{" "}
-                {Math.max(0, r.qty - r.allocated)} · Excess{" "}
+                Demand {r.qty} Â· Existing allocation {r.allocated} Â· Shortage{" "}
+                {Math.max(0, r.qty - r.allocated)} Â· Excess{" "}
                 {Math.max(0, r.allocated - r.qty)} {units[r.type]}
               </p>
               {r.sources?.map((s, i) => (
                 <p key={i}>
-                  {s.owner} · {s.quantity} {units[r.type]} ·{" "}
+                  {s.owner} Â· {s.quantity} {units[r.type]} Â·{" "}
                   {{
                     planned: "Planned allocation",
                     dispatched: "Confirmed shipment",
@@ -176,7 +176,7 @@ function Details({ entry, plan }) {
               {plan.shipments
                 .filter((s) => s.needId === r.id && s.partner)
                 .map((s) => (
-                  <p key={s.id}>Proposed transport partner · {s.partner}</p>
+                  <p key={s.id}>Proposed transport partner Â· {s.partner}</p>
                 ))}
             </div>
           ))}
@@ -185,44 +185,44 @@ function Details({ entry, plan }) {
       {kind === "Organization" && (
         <>
           <p>
-            {item.type || "Organization type unavailable"} ·{" "}
-            {item.transportType || "Transport unknown"} ·{" "}
+            {item.type || "Organization type unavailable"} Â·{" "}
+            {item.transportType || "Transport unknown"} Â·{" "}
             {item.status || "Availability unreported"}
           </p>
           {rows.map((r) => (
             <p key={r.id}>
-              {r.type} · {r.qty} {units[r.type]} available
+              {r.type} Â· {r.qty} {units[r.type]} available
             </p>
           ))}
         </>
       )}
       {kind === "Station" && (
         <>
-          <p>River · {item.river || "Unknown"}</p>
+          <p>River Â· {item.river || "Unknown"}</p>
           <p>
-            Level · {item.waterLevel ?? "Unavailable"} {item.unit} · Danger
+            Level Â· {item.waterLevel ?? "Unavailable"} {item.unit} Â· Danger
             level {item.dangerLevel ?? "Unavailable"} {item.unit}
           </p>
           {Number.isFinite(item.waterLevel) &&
             Number.isFinite(item.dangerLevel) && (
               <p>
-                Difference from danger level ·{" "}
+                Difference from danger level Â·{" "}
                 {item.waterLevel - item.dangerLevel} {item.unit}
               </p>
             )}
           {item.history?.map((h, i) => (
             <p key={i}>
-              {dateLabel(h.observedAt)} · {h.waterLevel ?? "Unavailable"}{" "}
+              {dateLabel(h.observedAt)} Â· {h.waterLevel ?? "Unavailable"}{" "}
               {item.unit}
             </p>
           ))}
         </>
       )}
       <p>
-        Source ·{" "}
+        Source Â·{" "}
         {item.source ||
           (kind === "Station" ? "Unavailable" : "Synthetic workspace")}{" "}
-        · Updated {dateLabel(item.observedAt || item.updatedAt)}
+        Â· Updated {dateLabel(item.observedAt || item.updatedAt)}
       </p>
       {link && (
         <a
@@ -231,7 +231,7 @@ function Details({ entry, plan }) {
           target="_blank"
           rel="noopener noreferrer"
         >
-          Open in Google Maps ↗
+          Open in Google Maps â†—
         </a>
       )}
       {link && (
@@ -284,97 +284,10 @@ export default function ReliefMap({
     [selected, select] = useState(""),
     [fit, refit] = useState(0),
     [full, expand] = useState(false),
-    [tiles, setTiles] = useState("Loading basemap…");
+    [tiles, setTiles] = useState("Loading basemapâ€¦");
   const enabled = (l) => visible.includes(l);
   const set = (k, v) => filter({ ...filters, [k]: v });
-<<<<<<< HEAD
   const entries = mapEntries(data, filters, enabled);
-  const active = entries.find((e) => e.key === selected);
-=======
-  const typeMatch = (r) =>
-    filters.resource === "All" || r.type === filters.resource;
-  const entries = [];
-  for (const [kind, items] of [
-    ["Village", data.villages],
-    ["Organization", data.organizations],
-    ["Station", data.riverStations || []],
-  ]) {
-    for (const item of items) {
-      if (
-        !item.name
-          .toLowerCase()
-          .includes(filters.search.trim().toLowerCase()) ||
-        (filters.district !== "All" &&
-          (item.district || "Unspecified") !== filters.district)
-      )
-        continue;
-      const village = kind === "Village",
-        org = kind === "Organization";
-      const rows = (village ? data.needs : org ? data.inventory : []).filter(
-        (r) =>
-          r.owner === item.name &&
-          typeMatch(r) &&
-          (!village ||
-            filters.urgency === "All" ||
-            r.urgency === filters.urgency),
-      );
-      if (
-        village &&
-        (filters.urgency !== "All" || filters.resource !== "All") &&
-        !rows.length
-      )
-        continue;
-      if (org && filters.resource !== "All" && !rows.length) continue;
-      const state = village
-        ? Object.keys(states).find((s) =>
-            rows.some((r) => coverage(r) === s),
-          ) || "Unknown"
-        : org
-          ? "Organization"
-          : "Unknown";
-      const blocked =
-        village &&
-        item.roadStatus === "blocked" &&
-        enabled("Simulated road closures");
-      const closureLabel =
-        item.roadStatusVerified === true && item.roadStatusSource
-          ? "Reported closure"
-          : "Simulated closure · not verified";
-      const shortage =
-        rows.some((r) => coverage(r) === "Critical shortage") &&
-        enabled("Critical shortages");
-      const excess =
-        rows.some((r) => coverage(r) === "Excess allocation") &&
-        enabled("Excess allocations");
-      const supply =
-        org && rows.some((r) => r.qty > 0) && enabled("Resource availability");
-      const transport =
-        org &&
-        /boat|road|truck|both/i.test(item.transportType) &&
-        enabled("Transport providers");
-      if (!(
-        (village && (enabled("Villages") || shortage || excess || blocked)) ||
-        (org && (enabled("Relief organizations") || supply || transport)) ||
-        (kind === "Station" && enabled("River stations"))
-      ))
-        continue;
-      entries.push({
-        key: kind + ":" + item.name,
-        kind,
-        item,
-        rows,
-        state,
-        labels: [
-          blocked && closureLabel,
-          supply && "Available inventory",
-          transport && item.transportType,
-          shortage && "Critical shortage",
-          excess && "Excess allocation",
-        ].filter(Boolean),
-      });
-    }
-  }
->>>>>>> origin/integration/preliminary-final
   const districts = [
     ...new Set(
       [
@@ -455,11 +368,11 @@ export default function ReliefMap({
         points,
         label:
           label +
-          " · " +
+          " Â· " +
           route.algorithm +
-          " · " +
+          " Â· " +
           route.totalDistanceKm.toFixed(2) +
-          " km · planning estimate",
+          " km Â· planning estimate",
       });
     }
   };
@@ -482,7 +395,7 @@ export default function ReliefMap({
       addRoute(
         route,
         "Scenario",
-        "Synthetic scenario · " + (scenario.name || index + 1),
+        "Synthetic scenario Â· " + (scenario.name || index + 1),
         "scenario-" + index,
       );
     });
@@ -539,7 +452,7 @@ export default function ReliefMap({
         ))}
       </div>
       <details className="layer-panel">
-        <summary>Map layers · {visible.length} enabled</summary>
+        <summary>Map layers Â· {visible.length} enabled</summary>
         <div className="layers">
           {layers.map((l) => (
             <label key={l}>
@@ -569,16 +482,16 @@ export default function ReliefMap({
       </details>
       {filters.search.trim() && <div className="filters" aria-label="Bangladesh places">
         {hits.map(r => <button className="quiet" key={r.id} onClick={() => locate(r)}>
-          {r.name} · {r.adm2?.name || r.type}
+          {r.name} Â· {r.adm2?.name || r.type}
         </button>)}
-        {!hits.length && <span role="status">{!index ? "Loading places…" : index.length ? "No matching mapped place" : "Place index unavailable"}</span>}
+        {!hits.length && <span role="status">{!index ? "Loading placesâ€¦" : index.length ? "No matching mapped place" : "Place index unavailable"}</span>}
       </div>}
-      {target && <p role="status">{target.name} · OSM location only. Routing covers the Sunamganj pilot.
+      {target && <p role="status">{target.name} Â· OSM location only. Routing covers the Sunamganj pilot.
         {geo.nearestFacilities(facilities,target.position,3).filter(f=>f.distanceKm<20).map(f=>
-          <span key={f.id}> · {f.name || f.type} ({f.distanceKm.toFixed(1)} km straight line, status unknown)</span>)}</p>}
+          <span key={f.id}> Â· {f.name || f.type} ({f.distanceKm.toFixed(1)} km straight line, status unknown)</span>)}</p>}
       {pilot && <div className="filters"><button className="quiet" onClick={()=>locate({position:[25.073,91.405],name:"Sunamganj pilot"})}>View pilot route</button>
         <button aria-pressed={blocked} onClick={()=>block(!blocked)}>{blocked ? "Restore pilot road" : "Simulate pilot road closure"}</button>
-        <span>Sunamganj example · {pilot.status==="ok" ? pilot.totalDistanceKm.toFixed(2)+" km" : "No route"}</span></div>}
+        <span>Sunamganj example Â· {pilot.status==="ok" ? pilot.totalDistanceKm.toFixed(2)+" km" : "No route"}</span></div>}
       <MapContainer
         center={[25.045, 91.48]}
         zoom={10}
@@ -658,7 +571,7 @@ export default function ReliefMap({
         ))}
         {enabled("OSM road pilot") && (
           <span>
-            <b style={{ color: "#667b86" }}>━</b> OSM pilot road geometry
+            <b style={{ color: "#667b86" }}>â”</b> OSM pilot road geometry
           </span>
         )}
         {routeLines.map((route) => (
@@ -673,30 +586,30 @@ export default function ReliefMap({
                       : "#a66c08",
               }}
             >
-              ━
+              â”
             </b>{" "}
-            {route.role} route · estimate
+            {route.role} route Â· estimate
           </span>
         ))}
       </div>
       {tiles && <p role="status">{tiles}</p>}
       {roadAsset.status === "loading" && (
-        <p role="status">Loading the OSM road pilot…</p>
+        <p role="status">Loading the OSM road pilotâ€¦</p>
       )}
       {roadAsset.status === "unavailable" && (
         <p role="alert">Road map data unavailable: {roadAsset.reason}</p>
       )}
       {roadAsset.status === "ready" && (
         <p className="note">
-          {roads.length} OSM pilot ways · {roadAsset.data.metadata.attribution} ·
+          {roads.length} OSM pilot ways Â· {roadAsset.data.metadata.attribution} Â·
           source roads only; blockage and route safety are not verified.
         </p>
       )}
       {boundaryAsset.status === "ready" &&
         enabled("Administrative boundaries") && (
           <p className="note">
-            {boundaries.features.length} administrative boundaries ·{" "}
-            {boundaries.metadata.attribution} · {boundaries.metadata.license}
+            {boundaries.features.length} administrative boundaries Â·{" "}
+            {boundaries.metadata.attribution} Â· {boundaries.metadata.license}
           </p>
         )}
       {routeState.status === "unavailable" && (
@@ -715,18 +628,18 @@ export default function ReliefMap({
       {routeData && routeData.primary.status !== "ok" && (
         <p role="status">
           Routing engine result: {routeData.primary.status}
-          {routeData.primary.reason ? " · " + routeData.primary.reason : ""}
+          {routeData.primary.reason ? " Â· " + routeData.primary.reason : ""}
         </p>
       )}
       {routeData?.primary.status === "ok" && (
         <p className="note">
-          Primary route · {routeData.primary.totalDistanceKm.toFixed(2)} km ·{" "}
+          Primary route Â· {routeData.primary.totalDistanceKm.toFixed(2)} km Â·{" "}
           {routeData.primary.estimatedDurationMinutes.toFixed(0)} min estimated.
           All routes are planning estimates, not verified navigation.
         </p>
       )}
       <div className="sectionhead">
-        <h3>Location directory · {entries.length}</h3>
+        <h3>Location directory Â· {entries.length}</h3>
         <button
           className="quiet"
           onClick={() => {
@@ -745,8 +658,8 @@ export default function ReliefMap({
             key={e.key}
             onClick={() => select(e.key)}
           >
-            {e.item.name} · {e.state}
-            {e.labels.length ? " · " + e.labels.join(", ") : ""}
+            {e.item.name} Â· {e.state}
+            {e.labels.length ? " Â· " + e.labels.join(", ") : ""}
           </button>
         ))}
       </div>
@@ -806,7 +719,7 @@ function mapEntries(data, filters, enabled) {
       const closureLabel =
         item.roadStatusVerified === true && item.roadStatusSource
           ? "Reported closure"
-          : "Simulated closure · not verified";
+          : "Simulated closure Â· not verified";
       const shortage =
         rows.some((r) => coverage(r) === "Critical shortage") &&
         enabled("Critical shortages");
