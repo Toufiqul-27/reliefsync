@@ -294,7 +294,7 @@ export default function ReliefMap({
         ...data.villages,
         ...data.organizations,
         ...(data.riverStations || []),
-      ].map((x) => x.district || "Unspecified"),
+      ].map((x) => x.district && x.district !== "undefined" ? x.district : "Unspecified"),
     ),
   ];
   const roadAsset = integrationAssets.roads;
@@ -308,7 +308,7 @@ export default function ReliefMap({
     const records = nationalAsset.data.records || [];
     for (const item of records.filter((record) => [record.name, record.nameBn].filter(Boolean).some((value) => String(value).toLocaleLowerCase().includes(query))).slice(0, 50)) {
       if (!Array.isArray(item.position) || item.position.length !== 2) continue;
-      entries.push({ key: "GIS:" + item.type + ":" + item.id, kind: "GIS location", item: { ...item, source: "Geofabrik/OpenStreetMap" }, rows: [], state: "Unknown", labels: [item.type, item.adm1?.name, item.adm2?.name].filter(Boolean) });
+      entries.push({ key: "GIS:" + item.type + ":" + item.id, kind: "GIS location", item: { ...item, district: item.district || item.adm2?.name || "Unspecified", source: "Geofabrik/OpenStreetMap" }, rows: [], state: "Unknown", labels: [item.type, item.adm1?.name, item.adm2?.name].filter(Boolean) });
     }
   }
   const active = entries.find((e) => e.key === selected);
