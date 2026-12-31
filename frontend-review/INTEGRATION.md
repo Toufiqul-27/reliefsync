@@ -23,7 +23,13 @@ No station series, live routing service, risk observations, mission transaction 
 
 ## Frontend adapter integration
 
-The app loads the packaged GIS assets through `src/services/integrationService.js` and memoizes the adapter snapshot at the workspace boundary. Dashboard population indicators consume the WorldPop asset; the map consumes the road and boundary assets; Optimization, Dashboard and Partnerships consume the adapter distribution; the simulator recomputes an isolated snapshot for scenario changes. Missing assets and route requests remain explicitly unavailable. Route distances are labeled as planning estimates, closures in local simulation are labeled synthetic/unverified, and local partnership requests do not reserve or dispatch resources. Admin and Moderator panels are not present in the primary navigation.
+The app loads the packaged GIS assets through `src/services/integrationService.js` and memoizes the adapter snapshot at the workspace boundary. Dashboard population indicators consume the WorldPop asset; the map consumes the road and boundary assets; Optimization, Dashboard and Partnerships consume the adapter distribution; the simulator recomputes an isolated snapshot for scenario changes. Missing assets and route requests remain explicitly unavailable. Route distances are labeled as planning estimates, closures in local simulation are labeled synthetic/unverified, and local partnership requests do not reserve or dispatch resources. Admin and Moderator panels are visible in navigation as demo-only views; they do not enforce roles or production permissions.
+
+## Demo Admin and Moderator panels
+
+The Admin panel reads organization and inventory summaries, per-village demand/allocation/shortage, category-wise coverage, calculated partnership suggestions, recorded request/mission status, active data source, packaged asset availability, and source attribution from current application state. It is read-only and does not sum unlike resource units into one total.
+
+The Moderator panel reviews locally submitted partnership requests, calculated distribution recommendations, and projected shipment missions. Approve, reject and request-revision actions are isolated in the local browser draft with status history; they do not alter engine calculations, Supabase rows, production records, allocations, reservations, or dispatches. A projected mission is not a recorded or dispatched mission. There is no production authentication or authorization.
 
 ## Current integration verification
 
@@ -33,6 +39,24 @@ The app loads the packaged GIS assets through `src/services/integrationService.j
 - `npm run build`: passed.
 - Browser smoke check: Overview, Map, Optimization, Partnerships and Simulation at 360, 390, 768, 1366 and 1920px (25 view/page combinations); no document horizontal overflow or browser console/page errors. Mobile navigation opened and closed, optimization produced its recommendation view, the map reported its missing route request without drawing a connector, and a simulated road blockage reset to baseline. Admin/Moderator links were absent from navigation.
 - Mobile tables now retain readable column widths and scroll within their container; the 360px dashboard and 1366px map screenshots were captured during verification.
+
+## Demo staff panel handover
+
+The `feature/demo-staff-panels` branch adds visible Admin and Moderator navigation entries. Admin derives all counts and coverage from the active workspace and adapter snapshot. Moderator reviews local partnership requests and existing planner shipments; its review histories are browser-draft data. No auth, role enforcement, database write, allocation mutation, reservation, or dispatch is added.
+
+- `npm test`: 22 passed, 0 failed.
+- `npm run lint`: passed.
+- `npm run build`: passed.
+- Browser check: Admin and Moderator at 360, 390, 768, 1366 and 1920px; no page overflow or console/page errors. Mobile navigation opened/closed. Tested local partnership request approval, allocation rejection/approval, mission revision request and review-history persistence, then restored the browser's original local draft.
+- Admin source table distinguishes packaged asset availability from attribution/documentation links. Mixed resource units are not summed together.
+
+Changed files for the staff-panel addition:
+
+- `src/App.jsx`
+- `src/AdminPanel.jsx`
+- `src/ModeratorPanel.jsx`
+- `docs/FINAL_INTEGRATION_GUIDE.md`
+- `frontend-review/INTEGRATION.md`
 
 ## Backend/API dependencies and remaining limitations
 

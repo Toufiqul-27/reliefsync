@@ -31,7 +31,7 @@ Display the `disclosures` object and each item in `sources`. Real geographic dat
 
 The current Supabase demo fetches and normalizes organizations, villages, resources, needs, and allocations only. It does not provide a route request, route scenarios, live road status, risk observations, mission transactions, or dispatch confirmations. To enable actual route geometry, pass `routeRequest` with origin and destination `[latitude, longitude]` coordinates; optional `blockedSegments` must contain processed OSM way IDs or directed edge IDs. To display alternate blockage outcomes, pass `routeScenarios` with scenario names and `blockedSegments`. A village road-access change in the simulator alone is not a GIS road blockage.
 
-Partnership suggestions and local request/review actions are demonstration-only: there is no reservation, permission enforcement, or dispatch API. Do not treat the demo's connection indicator or local edits as production authentication or backend authorization.
+The Admin and Moderator panels are visible demonstration views, not secured staff tools. Admin summaries are read-only and use the active workspace and adapter outputs. Moderator decisions are saved only in the browser draft as review status/history; partnership requests remain local. There is no reservation, permission enforcement, or dispatch API. Do not treat the demo's connection indicator or local edits as production authentication or backend authorization.
 
 ## Deployment and fallback
 

@@ -10,6 +10,8 @@ import {
   MapPin,
   Menu,
   Route,
+  Shield,
+  ClipboardCheck,
   Waypoints,
   X,
 } from "lucide-react";
@@ -19,6 +21,8 @@ import Overview from "./Overview";
 import Missions from "./Missions";
 import Boundary from "./Boundary";
 const Simulation = lazy(() => import("./Simulation"));
+const AdminPanel = lazy(() => import("./AdminPanel"));
+const ModeratorPanel = lazy(() => import("./ModeratorPanel"));
 import { fetchDemo } from "./supabase.js";
 import { useWorkspaceIntegration } from "./services/useWorkspaceIntegration.js";
 import "./App.css";
@@ -36,6 +40,8 @@ const pages = [
   ["Partnerships", Handshake],
   ["Simulation", Activity],
   ["Reports", FileBarChart2],
+  ["Admin panel", Shield],
+  ["Moderator panel", ClipboardCheck],
 ];
 const descriptions = [
   "From Flood Intelligence to Coordinated Action.",
@@ -47,6 +53,8 @@ const descriptions = [
   "Connect relief supplies with local transport capacity.",
   "Explore disruptions and resource changes in an isolated scenario.",
   "Review coverage, distribution efficiency and available resources.",
+  "Review organization, inventory, demand and data-source summaries.",
+  "Review browser-local partnership requests and projected allocations.",
 ];
 function route() {
   return (
@@ -313,6 +321,21 @@ function App() {
             )}
             {page === "Partnerships" && (
               <Missions {...{ data, plan, save, integration }} />
+            )}
+            {page === "Admin panel" && (
+              <AdminPanel
+                {...{
+                  data,
+                  plan,
+                  integration,
+                  integrationAssets,
+                  source,
+                  backendState: backend.state,
+                }}
+              />
+            )}
+            {page === "Moderator panel" && (
+              <ModeratorPanel {...{ data, plan, save }} />
             )}
           </Suspense>
         </Boundary>
