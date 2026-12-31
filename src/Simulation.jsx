@@ -168,12 +168,11 @@ export default function Simulation({ data, integrationAssets }) {
           stock(o.name, "Transport", -n);
         }
       }
-      wait(true);
-      setTimeout(() => {
-        setScenario(next);
-        wait(false);
-        notify((preset || action) + " applied to this scenario.");
-      }, 0);
+      // Apply an immutable copy synchronously. A deferred update could race
+      // with Reset/Exit and overwrite the baseline with an old scenario.
+      setScenario(next);
+      wait(false);
+      notify((preset || action) + " applied to this scenario.");
     } catch (error) {
       notify(error.message);
     }
@@ -258,8 +257,11 @@ export default function Simulation({ data, integrationAssets }) {
             </div>
             <button
               onClick={() => {
-                setScenario(base);
-                agency(base.organizations[0]?.name || "");
+                const reset = structuredClone(base);
+                setScenario(reset);
+                place(reset.villages[0]?.name || "");
+                agency(reset.organizations[0]?.name || "");
+                quantity("10");
                 notify("Scenario reset to baseline.");
               }}
             >
