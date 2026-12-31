@@ -1,7 +1,6 @@
-import { lazy, Suspense, useState, useEffect } from "react";
+﻿import { lazy, Suspense, useState, useEffect, useMemo } from "react";
 import {
   Activity,
-  ArrowUpRight,
   Boxes,
   ClipboardList,
   Compass,
@@ -15,7 +14,11 @@ import {
   X,
 } from "lucide-react";
 import Records from "./Records";
-import { categories, initial, status, units } from "./data";
+import { initial } from "./data";
+import Overview from "./Overview";
+import Missions from "./Missions";
+import Boundary from "./Boundary";
+const Simulation = lazy(() => import("./Simulation"));
 import { fetchDemo } from "./supabase.js";
 import { planDistribution } from "./engine.js";
 import "./App.css";
@@ -31,21 +34,25 @@ const pages = [
   ["Village needs", ClipboardList],
   ["Optimization", Route],
   ["Partnerships", Handshake],
+  ["Simulation", Activity],
   ["Reports", FileBarChart2],
 ];
 const descriptions = [
-  "Coordinate relief across Bangladesh.",
+  "From Flood Intelligence to Coordinated Action.",
   "Track inventory, demand and allocation across the response area.",
   "Inspect village shortages and organization locations.",
   "Manage participating organizations and their available inventory.",
   "Record local demand, urgency and access requirements.",
   "Review existing allocations and inspect a recommended distribution.",
   "Connect relief supplies with local transport capacity.",
+  "Explore disruptions and resource changes in an isolated scenario.",
   "Review coverage, distribution efficiency and available resources.",
 ];
 function route() {
   return (
-    pages.find(([p]) => slug(p) === location.hash.slice(1))?.[0] || "Overview"
+    pages.find(
+      ([p]) => slug(p) === location.hash.slice(1).split("/")[0],
+    )?.[0] || "Overview"
   );
 }
 function slug(p) {
@@ -96,8 +103,7 @@ function App() {
     [backend, setBackend] = useState({ state: "loading", data: null }),
     [revision, refresh] = useState(0),
     [notice, notify] = useState(""),
-    [category, choose] = useState("Food"),
-    [filter, setFilter] = useState("All");
+    [category, choose] = useState("Food");
   useEffect(() => {
     function navigate() {
       go(route());
@@ -122,7 +128,14 @@ function App() {
     return () => controller.abort();
   }, [revision]);
   const data = workspace || backend.data || initial;
-  const { organizations } = data;
+  const plan = useMemo(() => planDistribution(data), [data]);
+  const source = workspace
+    ? "Browser draft"
+    : backend.state === "online"
+      ? "Supabase demo"
+      : backend.state === "loading"
+        ? "Connecting"
+        : "Bundled demo";
   function resetDemo() {
     if (
       workspace &&
@@ -146,6 +159,7 @@ function App() {
     const next = {
       ...data,
       [key]: value,
+      editedAt: new Date().toISOString(),
       activity: [message, ...data.activity].slice(0, 100),
     };
     setWorkspace(next);
@@ -156,12 +170,6 @@ function App() {
       notify("Saved for this session. Browser storage is unavailable.");
     }
   }
-  const mapRows = data.needs.filter(
-    (r) => filter === "All" || r.type === filter,
-  );
-  const matches = planDistribution(data).shipments.filter(
-    (s) => s.partner && s.partner !== s.source,
-  );
   return (
     <div className="shell">
       <a
@@ -224,7 +232,7 @@ function App() {
         </div>
         <header className="heading">
           <small>RELIEFSYNC &nbsp; / &nbsp; FIELD OPERATIONS</small>
-          <h1>{page === "Overview" ? "Relief coordination" : page}</h1>
+          <h1>{page === "Overview" ? "Operations overview" : page}</h1>
           <p>{descriptions[pages.findIndex(([p]) => p === page)]}</p>
         </header>
         <div className="note" role="status">
@@ -250,160 +258,33 @@ function App() {
             </button>
           </div>
         )}
-        <Suspense
-          fallback={<section role="status">Loading workspace…</section>}
-        >
-          {page === "Overview" && (
-            <>
-              <div className="hero">
-                <div>
-                  <small>SDG 17 · TARGET 17.17</small>
-                  <h2>
-                    Same Resources.
-                    <br />
-                    More Lives Reached.
-                  </h2>
-                  <p>
-                    When multiple teams reach the same village, others can go
-                    without supplies. Share what is available, see where relief
-                    is needed and coordinate the next delivery.
-                  </p>
-                  <a className="cta" href="#dashboard">
-                    Open dashboard <ArrowUpRight size={17} />
-                  </a>
-                </div>
-                <div className="heroart" aria-hidden="true">
-                  <Waypoints size={130} strokeWidth={1} />
-                </div>
-              </div>
-              <h2>Response workspace</h2>
-              <div className="cards">
-                {[
-                  [
-                    "Disaster map",
-                    "Locate critical shortages and nearby partners.",
-                    MapPin,
-                  ],
-                  [
-                    "Optimization",
-                    "Compare current and proposed allocations.",
-                    Route,
-                  ],
-                  [
-                    "Partnerships",
-                    "Pair relief supplies with transport.",
-                    Handshake,
-                  ],
-                ].map(([p, t, Icon]) => (
-                  <a className="tile" href={"#" + slug(p)} key={p}>
-                    <Icon />
-                    <h3>{p} ↗</h3>
-                    <p>{t}</p>
-                  </a>
-                ))}
-              </div>
-              <section>
-                <h2>Partnerships for the Goals</h2>
-                <p>
-                  ReliefSync supports UN Target 17.17 by helping public
-                  authorities and civil society organizations coordinate
-                  resources during floods.
-                </p>
+        <Boundary key={page}>
+          <Suspense
+            fallback={
+              <section className="skeleton" role="status">
+                Loading workspace…
               </section>
-            </>
-          )}
-          {["Dashboard", "Optimization", "Reports"].includes(page) && (
-            <Analytics key={page} {...{ page, data, category, choose }} />
-          )}
-          {["Resources", "Village needs"].includes(page) && (
-            <Records
-              key={page}
-              needs={page === "Village needs"}
-              {...{ data, save }}
-            />
-          )}
-          {page === "Disaster map" && (
-            <section>
-              <div className="sectionhead">
-                <h2>Response area</h2>
-                <select
-                  aria-label="Map resource"
-                  value={filter}
-                  onChange={(e) => setFilter(e.target.value)}
-                >
-                  {["All", ...categories].map((x) => (
-                    <option key={x}>{x}</option>
-                  ))}
-                </select>
-              </div>
-              <MapView
-                rows={mapRows}
-                organizations={organizations}
-                villages={data.villages}
+            }
+          >
+            {page === "Overview" && <Overview {...{ data, plan, source }} />}
+            {["Dashboard", "Optimization", "Reports"].includes(page) && (
+              <Analytics
+                key={page}
+                {...{ page, data, category, choose, plan }}
               />
-              <h3>Location directory</h3>
-              {mapRows.map((r) => (
-                <p key={r.id}>
-                  <b>{r.owner}</b> · {r.type} · {r.allocated}/{r.qty}{" "}
-                  {units[r.type]} · {status(r)}
-                </p>
-              ))}
-              {!mapRows.length && <p>No village needs match this filter.</p>}
-              {organizations.map((o) => (
-                <p key={o.name}>
-                  {o.name} · {o.place}
-                </p>
-              ))}
-            </section>
-          )}
-          {page === "Partnerships" && (
-            <>
-              <p className="note">
-                Calculated suggestions pair stock with a recorded boat trip for
-                an unmet need. Each is a proposed shipment, not a confirmed
-                dispatch. Requests are saved locally and no message is sent.
-              </p>
-              {matches.map(
-                ({ id, village, urgency, type, source, partner, quantity }) => (
-                  <section key={id}>
-                    <small>
-                      {village} · {urgency} urgency
-                    </small>
-                    <h2>
-                      {source} + {partner}
-                    </h2>
-                    <p>
-                      {source} can contribute {quantity} {units[type]} of{" "}
-                      {type.toLowerCase()}. {partner} has a recorded boat trip
-                      available. Confirm route and cargo capacity before
-                      dispatch.
-                    </p>
-                    <button
-                      disabled={data.requests.includes(id)}
-                      onClick={() =>
-                        save(
-                          "requests",
-                          [...data.requests, id],
-                          "Local partnership request for " + village,
-                        )
-                      }
-                    >
-                      <Activity size={16} />
-                      {data.requests.includes(id)
-                        ? "Requested"
-                        : "Request partnership"}
-                    </button>
-                  </section>
-                ),
-              )}
-              {!matches.length && (
-                <section>
-                  No complementary resources match current boat-access needs.
-                </section>
-              )}
-            </>
-          )}
-        </Suspense>
+            )}
+            {["Resources", "Village needs"].includes(page) && (
+              <Records
+                key={page}
+                needs={page === "Village needs"}
+                {...{ data, save }}
+              />
+            )}
+            {page === "Disaster map" && <MapView {...{ data, plan }} />}
+            {page === "Simulation" && <Simulation data={data} />}
+            {page === "Partnerships" && <Missions {...{ data, plan, save }} />}
+          </Suspense>
+        </Boundary>
       </main>
     </div>
   );
