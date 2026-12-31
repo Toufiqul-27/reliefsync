@@ -28,7 +28,8 @@ async function fetchAsset(key, fetchImpl, signal) {
   if (!response.ok) {
     throw new Error(`${key} asset returned HTTP ${response.status}`);
   }
-  return parsers[key](await response.json());
+  const document = await response.json();
+  return parsers[key] ? parsers[key](document) : document;
 }
 
 function errorMessage(error) {

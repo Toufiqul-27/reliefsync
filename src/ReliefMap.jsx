@@ -363,7 +363,6 @@ export default function ReliefMap({
       });
     }
   }
-  const active = entries.find((e) => e.key === selected);
   const districts = [
     ...new Set(
       [
@@ -374,10 +373,20 @@ export default function ReliefMap({
     ),
   ];
   const roadAsset = integrationAssets.roads;
+  const nationalAsset = integrationAssets.nationalLocations;
   const roads = roadAsset.status === "ready" ? roadAsset.data.ways : [];
   const boundaryAsset = integrationAssets.boundaries;
   const boundaries =
     boundaryAsset.status === "ready" ? boundaryAsset.data : null;
+  if (filters.search.trim() && nationalAsset?.status === "ready") {
+    const query = filters.search.trim().toLocaleLowerCase();
+    const records = nationalAsset.data.records || [];
+    for (const item of records.filter((record) => [record.name, record.nameBn].filter(Boolean).some((value) => String(value).toLocaleLowerCase().includes(query))).slice(0, 50)) {
+      if (!Array.isArray(item.position) || item.position.length !== 2) continue;
+      entries.push({ key: "GIS:" + item.type + ":" + item.id, kind: "GIS location", item: { ...item, source: "Geofabrik/OpenStreetMap" }, rows: [], state: "Unknown", labels: [item.type, item.adm1?.name, item.adm2?.name].filter(Boolean) });
+    }
+  }
+  const active = entries.find((e) => e.key === selected);
   const roadLines = roads
     .map((way) => ({
       id: String(way.id),
