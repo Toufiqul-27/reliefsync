@@ -1,4 +1,4 @@
-﻿import { useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { categories, units, metrics } from "./data";
 import { createWorkspaceSnapshot } from "./services/integrationService";
 
@@ -283,7 +283,7 @@ export default function Simulation({ data, integrationAssets }) {
                   "Resource",
                   "Baseline demand",
                   "Current demand",
-                  "Projected shortage",
+                  "Baseline stock", "Current stock", "Projected shortage",
                 ].map((x) => (
                   <th key={x}>{x}</th>
                 ))}
@@ -305,12 +305,14 @@ export default function Simulation({ data, integrationAssets }) {
                       }
                     </td>
                     <td>{metrics(rows).demand}</td>
+<td>{(base || data).inventory.filter(r => r.type === t).reduce((a,r) => a + Number(r.qty), 0)}</td>
+<td>{current.inventory.filter(r => r.type === t).reduce((a,r) => a + Number(r.qty), 0)}</td>
                     <td>
                       {
                         metrics(
                           rows.map((r) => ({
                             ...r,
-                            allocated: plan.recommendations[r.id],
+                            allocated: plan.recommendations[r.id] ?? 0,
                           })),
                         ).unmet
                       }

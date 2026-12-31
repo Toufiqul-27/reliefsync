@@ -40,7 +40,7 @@ export async function loadDeploymentAssets({
   fetchImpl = globalThis.fetch,
   signal,
 } = {}) {
-  const keys = Object.keys(parsers);
+  const keys = Object.keys(deploymentDataset.assets);
   const results = await Promise.allSettled(
     keys.map((key) => fetchAsset(key, fetchImpl, signal)),
   );
