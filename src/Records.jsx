@@ -1,4 +1,4 @@
-import { useState } from "react";
+﻿import { useState } from "react";
 import { Plus, Search, Pencil } from "lucide-react";
 import { categories, units } from "./data";
 export default function Records({ needs = false, data, save }) {
@@ -8,27 +8,56 @@ export default function Records({ needs = false, data, save }) {
   const [draft, edit] = useState(null),
     [query, search] = useState(""),
     [category, filter] = useState("All"),
-    [error, setError] = useState("");
-  const duplicate = draft && data[key].some((r) => r.owner === draft.owner && r.type === draft.type && r.id !== draft.id);
+    [touched, touch] = useState({});
+  const minimum = !needs && draft?.id ? 0 : 1;
+  const valid = (v, min) =>
+    v !== "" &&
+    Number.isSafeInteger(Number(v)) &&
+    Number(v) >= min &&
+    Number(v) <= 99999999;
+  const duplicate =
+    draft &&
+    draft.owner &&
+    draft.type &&
+    data[key].some(
+      (r) =>
+        r.owner === draft.owner && r.type === draft.type && r.id !== draft.id,
+    );
   const rows = data[key].filter(
     (r) =>
       (category === "All" || r.type === category) &&
       r.owner.toLowerCase().includes(query.toLowerCase()),
   );
   const field = (k, value) => {
-    setError("");
+    touch({ ...touched, [k]: true });
     edit({ ...draft, [k]: value });
   };
   const select = (label, k, values) => (
     <label>
       {label}
-      <select value={draft[k]} onChange={(e) => field(k, e.target.value)}>
+      <select
+        required
+        aria-describedby="record-feedback"
+        value={draft[k]}
+        onChange={(e) => field(k, e.target.value)}
+      >
+        {["owner", "type"].includes(k) && (
+          <option value="">Select {label.toLowerCase()}</option>
+        )}
         {values.map((x) => (
           <option key={x}>{x}</option>
         ))}
       </select>
     </label>
   );
+  const quantityInvalid = draft && !valid(draft.qty, minimum);
+  const allocationInvalid = needs && draft && !valid(draft.allocated, 0);
+  const invalid =
+    !draft?.owner ||
+    !draft?.type ||
+    quantityInvalid ||
+    allocationInvalid ||
+    duplicate;
   function submit(e) {
     e.preventDefault();
     const item = {
@@ -47,25 +76,7 @@ export default function Records({ needs = false, data, save }) {
           ? old.sources || []
           : [];
     }
-    if (
-      !Number.isSafeInteger(item.qty) ||
-      item.qty < (needs ? 1 : 0) ||
-      (needs && (!Number.isSafeInteger(item.allocated) || item.allocated < 0))
-    ) {
-      setError("Enter valid whole quantities.");
-      return;
-    }
-    if (
-      data[key].some(
-        (r) =>
-          r.owner === item.owner && r.type === item.type && r.id !== item.id,
-      )
-    ) {
-      setError(
-        "This owner already has a record for this resource. Edit the existing record.",
-      );
-      return;
-    }
+    if (invalid) return;
     const next = draft.id
       ? data[key].map((r) => (r.id === item.id ? item : r))
       : [...data[key], item];
@@ -78,7 +89,7 @@ export default function Records({ needs = false, data, save }) {
         item.owner,
     );
     edit(null);
-    setError("");
+    touch({});
   }
   return (
     <>
@@ -98,10 +109,10 @@ export default function Records({ needs = false, data, save }) {
           <h2>{needs ? "Village needs" : "Available inventory"}</h2>
           <button
             onClick={() => {
-              setError("");
+              touch({});
               edit({
-                owner: owners[0],
-                type: "Food",
+                owner: "",
+                type: "",
                 qty: "",
                 ...(needs
                   ? { urgency: "Normal", access: "Road", allocated: 0 }
@@ -121,13 +132,14 @@ export default function Records({ needs = false, data, save }) {
               {select(needs ? "Village" : "Organization", "owner", owners)}
               {select("Resource", "type", categories)}
               <label>
-                Quantity ({units[draft.type]})
+                Quantity {draft.type && "(" + units[draft.type] + ")"}
                 <input
-                  autoFocus
+                  aria-describedby="record-feedback"
+                  onBlur={() => touch({ ...touched, qty: true })}
                   required
                   type="number"
                   step="1"
-                  min={needs ? 1 : 0}
+                  min={minimum}
                   max="99999999"
                   value={draft.qty}
                   onChange={(e) => field("qty", e.target.value)}
@@ -156,9 +168,21 @@ export default function Records({ needs = false, data, save }) {
                 </>
               )}
             </div>
-            {error && <p role="alert">{error}</p>}
-            {duplicate && <p role="alert">This owner already has a record for this resource. Edit the existing record.</p>}
-            <button disabled={!!duplicate}>Save record</button>{" "}
+            <div id="record-feedback" aria-live="polite">
+              {touched.qty && quantityInvalid && (
+                <p>Enter a whole quantity between {minimum} and 99,999,999.</p>
+              )}
+              {touched.allocated && allocationInvalid && (
+                <p>Enter a nonnegative whole allocation up to 99,999,999.</p>
+              )}
+              {duplicate && (
+                <p role="alert">
+                  This owner already has a record for this resource. Edit the
+                  existing record.
+                </p>
+              )}
+            </div>
+            <button disabled={invalid}>Save record</button>{" "}
             <button type="button" className="quiet" onClick={() => edit(null)}>
               Cancel
             </button>
@@ -222,7 +246,7 @@ export default function Records({ needs = false, data, save }) {
                       className="quiet"
                       aria-label={"Edit " + r.owner + " " + r.type}
                       onClick={() => {
-                        setError("");
+                        touch({});
                         edit({ ...r });
                       }}
                     >
