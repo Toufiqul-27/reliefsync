@@ -29,4 +29,4 @@ Display the `disclosures` object and each item in `sources`. Real geographic dat
 
 ## Deployment and fallback
 
-`deploymentDataset` is tracked and contains source-attributed asset URLs. Large processed assets are optional and ignored by Git. If an optional asset is unavailable, pass an empty array or omit that input: the adapter returns an unavailable section while inventory-only planning remains usable. A clean checkout therefore does not require ignored local datasets to load or test the application.
+`deploymentDataset` points to source-attributed assets packaged under `public/data/processed/`: a bounded Sylhet OSM road pilot, two geoBoundaries ADM2 features, and WorldPop 2020 estimates. These assets are tracked, so a clean checkout can serve them without local raw datasets. If a consumer cannot load an asset, omit that input and keep the adapter's section unavailable; do not substitute invented geometry, population, or routes. Inventory-only planning remains usable without the geographic inputs.
