@@ -1,4 +1,4 @@
-import { useState } from "react";
+﻿import { useState } from "react";
 import {
   BarChart,
   Bar,
@@ -11,7 +11,6 @@ import {
 } from "recharts";
 import { ArrowRight, Printer } from "lucide-react";
 import { categories, metrics, units } from "./data";
-import { planDistribution } from "./engine.js";
 
 export function Summary({ data, category, choose }) {
   const rows = data.needs.filter((r) => r.type === category),
@@ -72,7 +71,7 @@ function Comparison({ rows, type, recommended }) {
       <p>
         <b>
           {after.fulfilled - before.fulfilled} additional {units[type]}{" "}
-          fulfilled
+          projected to be covered
         </b>{" "}
         · {after.unmet} still needed · coverage{" "}
         {before.coverage === null ? "—" : before.coverage + "%"} →{" "}
@@ -146,7 +145,7 @@ function PlanDetails({ rows, plan, category }) {
       </p>
       {category === "Transport" && trips.length > 0 && (
         <>
-          <h3>Boat trips reserved for cargo</h3>
+          <h3>Proposed boat trip reservations</h3>
           {trips.map((s) => (
             <p key={s.id}>
               {s.partner} → {s.village} · {s.quantity} {units[s.type]}{" "}
@@ -178,7 +177,7 @@ function PlanDetails({ rows, plan, category }) {
                   </td>
                   <td>
                     {s.partner
-                      ? s.partner + " · 1 boat trip reserved"
+                      ? s.partner + " · 1 proposed trip"
                       : s.access + " · direct"}
                   </td>
                 </tr>
@@ -204,10 +203,9 @@ function PlanDetails({ rows, plan, category }) {
   );
 }
 
-export function Analytics({ page, data, category, choose }) {
-  const [shown, show] = useState(false);
+export function Analytics({ page, data, category, choose, plan }) {
+  const [shown, show] = useState(location.hash === "#optimization/run");
   const rows = data.needs.filter((r) => r.type === category);
-  const plan = planDistribution(data);
   const opt = page === "Optimization",
     report = page === "Reports";
   return (
@@ -259,13 +257,18 @@ export function Analytics({ page, data, category, choose }) {
       </section>
       <section>
         <h2>
-          Before and after <em>Calculated plan</em>
+          Existing and proposed coverage <em>Projection</em>
         </h2>
         {opt && !shown ? (
           <p>Select Optimize Distribution to calculate the proposed plan.</p>
         ) : (
           <>
-            {opt && <PlanDetails {...{ rows, plan, category }} />}
+            {opt && (
+              <details open>
+                <summary>Why this recommendation?</summary>
+                <PlanDetails {...{ rows, plan, category }} />
+              </details>
+            )}
             <Comparison
               rows={rows}
               type={category}
