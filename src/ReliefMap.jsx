@@ -287,8 +287,94 @@ export default function ReliefMap({
     [tiles, setTiles] = useState("Loading basemap…");
   const enabled = (l) => visible.includes(l);
   const set = (k, v) => filter({ ...filters, [k]: v });
+<<<<<<< HEAD
   const entries = mapEntries(data, filters, enabled);
   const active = entries.find((e) => e.key === selected);
+=======
+  const typeMatch = (r) =>
+    filters.resource === "All" || r.type === filters.resource;
+  const entries = [];
+  for (const [kind, items] of [
+    ["Village", data.villages],
+    ["Organization", data.organizations],
+    ["Station", data.riverStations || []],
+  ]) {
+    for (const item of items) {
+      if (
+        !item.name
+          .toLowerCase()
+          .includes(filters.search.trim().toLowerCase()) ||
+        (filters.district !== "All" &&
+          (item.district || "Unspecified") !== filters.district)
+      )
+        continue;
+      const village = kind === "Village",
+        org = kind === "Organization";
+      const rows = (village ? data.needs : org ? data.inventory : []).filter(
+        (r) =>
+          r.owner === item.name &&
+          typeMatch(r) &&
+          (!village ||
+            filters.urgency === "All" ||
+            r.urgency === filters.urgency),
+      );
+      if (
+        village &&
+        (filters.urgency !== "All" || filters.resource !== "All") &&
+        !rows.length
+      )
+        continue;
+      if (org && filters.resource !== "All" && !rows.length) continue;
+      const state = village
+        ? Object.keys(states).find((s) =>
+            rows.some((r) => coverage(r) === s),
+          ) || "Unknown"
+        : org
+          ? "Organization"
+          : "Unknown";
+      const blocked =
+        village &&
+        item.roadStatus === "blocked" &&
+        enabled("Simulated road closures");
+      const closureLabel =
+        item.roadStatusVerified === true && item.roadStatusSource
+          ? "Reported closure"
+          : "Simulated closure · not verified";
+      const shortage =
+        rows.some((r) => coverage(r) === "Critical shortage") &&
+        enabled("Critical shortages");
+      const excess =
+        rows.some((r) => coverage(r) === "Excess allocation") &&
+        enabled("Excess allocations");
+      const supply =
+        org && rows.some((r) => r.qty > 0) && enabled("Resource availability");
+      const transport =
+        org &&
+        /boat|road|truck|both/i.test(item.transportType) &&
+        enabled("Transport providers");
+      if (!(
+        (village && (enabled("Villages") || shortage || excess || blocked)) ||
+        (org && (enabled("Relief organizations") || supply || transport)) ||
+        (kind === "Station" && enabled("River stations"))
+      ))
+        continue;
+      entries.push({
+        key: kind + ":" + item.name,
+        kind,
+        item,
+        rows,
+        state,
+        labels: [
+          blocked && closureLabel,
+          supply && "Available inventory",
+          transport && item.transportType,
+          shortage && "Critical shortage",
+          excess && "Excess allocation",
+        ].filter(Boolean),
+      });
+    }
+  }
+>>>>>>> origin/integration/preliminary-final
   const districts = [
     ...new Set(
       [
@@ -299,10 +385,20 @@ export default function ReliefMap({
     ),
   ];
   const roadAsset = integrationAssets.roads;
+  const nationalAsset = integrationAssets.nationalLocations;
   const roads = roadAsset.status === "ready" ? roadAsset.data.ways : [];
   const boundaryAsset = integrationAssets.boundaries;
   const boundaries =
     boundaryAsset.status === "ready" ? boundaryAsset.data : null;
+  if (filters.search.trim() && nationalAsset?.status === "ready") {
+    const query = filters.search.trim().toLocaleLowerCase();
+    const records = nationalAsset.data.records || [];
+    for (const item of records.filter((record) => [record.name, record.nameBn].filter(Boolean).some((value) => String(value).toLocaleLowerCase().includes(query))).slice(0, 50)) {
+      if (!Array.isArray(item.position) || item.position.length !== 2) continue;
+      entries.push({ key: "GIS:" + item.type + ":" + item.id, kind: "GIS location", item: { ...item, source: "Geofabrik/OpenStreetMap" }, rows: [], state: "Unknown", labels: [item.type, item.adm1?.name, item.adm2?.name].filter(Boolean) });
+    }
+  }
+  const active = entries.find((e) => e.key === selected);
   const roadLines = roads
     .map((way) => ({
       id: String(way.id),
