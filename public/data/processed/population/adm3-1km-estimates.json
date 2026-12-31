@@ -1,0 +1,282 @@
+[
+  {
+    "id": "5055444B99945132628682",
+    "name": "Ajmiriganj",
+    "level": "ADM3",
+    "populationEstimate": 75270.06,
+    "validCells": 206,
+    "unit": "persons"
+  },
+  {
+    "id": "5055444B42219902295699",
+    "name": "Balaganj",
+    "level": "ADM3",
+    "populationEstimate": 405181.15,
+    "validCells": 486,
+    "unit": "persons"
+  },
+  {
+    "id": "5055444B40412060728075",
+    "name": "Baniachong",
+    "level": "ADM3",
+    "populationEstimate": 295795.01,
+    "validCells": 564,
+    "unit": "persons"
+  },
+  {
+    "id": "5055444B42611772267022",
+    "name": "Barhatta",
+    "level": "ADM3",
+    "populationEstimate": 198622.89,
+    "validCells": 296,
+    "unit": "persons"
+  },
+  {
+    "id": "5055444B82170766050132",
+    "name": "Barlekha",
+    "level": "ADM3",
+    "populationEstimate": 314120.68,
+    "validCells": 423,
+    "unit": "persons"
+  },
+  {
+    "id": "5055444B74522241895423",
+    "name": "Beani Bazar",
+    "level": "ADM3",
+    "populationEstimate": 348549.21,
+    "validCells": 317,
+    "unit": "persons"
+  },
+  {
+    "id": "5055444B29430612429174",
+    "name": "Bishwambarpur",
+    "level": "ADM3",
+    "populationEstimate": 174058.53,
+    "validCells": 233,
+    "unit": "persons"
+  },
+  {
+    "id": "5055444B7917442502790",
+    "name": "Bishwanath",
+    "level": "ADM3",
+    "populationEstimate": 285953.85,
+    "validCells": 265,
+    "unit": "persons"
+  },
+  {
+    "id": "5055444B94988032496724",
+    "name": "Chhatak",
+    "level": "ADM3",
+    "populationEstimate": 528013.28,
+    "validCells": 554,
+    "unit": "persons"
+  },
+  {
+    "id": "5055444B34344695185666",
+    "name": "Companiganj",
+    "level": "ADM3",
+    "populationEstimate": 170530.41,
+    "validCells": 310,
+    "unit": "persons"
+  },
+  {
+    "id": "5055444B18079460407879",
+    "name": "Dakshin Sunamganj",
+    "level": "ADM3",
+    "populationEstimate": 182268.32,
+    "validCells": 340,
+    "unit": "persons"
+  },
+  {
+    "id": "5055444B91315333896705",
+    "name": "Dakshin Surma",
+    "level": "ADM3",
+    "populationEstimate": 376239.4,
+    "validCells": 247,
+    "unit": "persons"
+  },
+  {
+    "id": "5055444B19243019661723",
+    "name": "Derai",
+    "level": "ADM3",
+    "populationEstimate": 200790.94,
+    "validCells": 455,
+    "unit": "persons"
+  },
+  {
+    "id": "5055444B99906709627914",
+    "name": "Dharampasha",
+    "level": "ADM3",
+    "populationEstimate": 202245.0,
+    "validCells": 549,
+    "unit": "persons"
+  },
+  {
+    "id": "5055444B64610175900905",
+    "name": "Dowarabazar",
+    "level": "ADM3",
+    "populationEstimate": 359565.61,
+    "validCells": 368,
+    "unit": "persons"
+  },
+  {
+    "id": "5055444B87277518835017",
+    "name": "Fenchuganj",
+    "level": "ADM3",
+    "populationEstimate": 143972.55,
+    "validCells": 131,
+    "unit": "persons"
+  },
+  {
+    "id": "5055444B69213858716566",
+    "name": "Golabganj",
+    "level": "ADM3",
+    "populationEstimate": 477245.36,
+    "validCells": 347,
+    "unit": "persons"
+  },
+  {
+    "id": "5055444B62684954860182",
+    "name": "Gowainghat",
+    "level": "ADM3",
+    "populationEstimate": 398533.03,
+    "validCells": 608,
+    "unit": "persons"
+  },
+  {
+    "id": "5055444B52552217694509",
+    "name": "Itna",
+    "level": "ADM3",
+    "populationEstimate": 113557.97,
+    "validCells": 416,
+    "unit": "persons"
+  },
+  {
+    "id": "5055444B57165749218775",
+    "name": "Jagannathpur",
+    "level": "ADM3",
+    "populationEstimate": 391295.1,
+    "validCells": 426,
+    "unit": "persons"
+  },
+  {
+    "id": "5055444B19736672664555",
+    "name": "Jaintiapur",
+    "level": "ADM3",
+    "populationEstimate": 208656.98,
+    "validCells": 323,
+    "unit": "persons"
+  },
+  {
+    "id": "5055444B62205139742422",
+    "name": "Jamalganj",
+    "level": "ADM3",
+    "populationEstimate": 140535.35,
+    "validCells": 374,
+    "unit": "persons"
+  },
+  {
+    "id": "5055444B66227675822918",
+    "name": "Kalmakanda",
+    "level": "ADM3",
+    "populationEstimate": 303706.69,
+    "validCells": 485,
+    "unit": "persons"
+  },
+  {
+    "id": "5055444B41434433148091",
+    "name": "Kanaighat",
+    "level": "ADM3",
+    "populationEstimate": 280147.92,
+    "validCells": 503,
+    "unit": "persons"
+  },
+  {
+    "id": "5055444B19619959781410",
+    "name": "Khaliajuri",
+    "level": "ADM3",
+    "populationEstimate": 43429.24,
+    "validCells": 330,
+    "unit": "persons"
+  },
+  {
+    "id": "5055444B34645993170454",
+    "name": "Kulaura",
+    "level": "ADM3",
+    "populationEstimate": 486931.68,
+    "validCells": 593,
+    "unit": "persons"
+  },
+  {
+    "id": "5055444B59699637370048",
+    "name": "Maulvi Bazar Sadar",
+    "level": "ADM3",
+    "populationEstimate": 376374.9,
+    "validCells": 447,
+    "unit": "persons"
+  },
+  {
+    "id": "5055444B90444582723877",
+    "name": "Mohanganj",
+    "level": "ADM3",
+    "populationEstimate": 126053.84,
+    "validCells": 283,
+    "unit": "persons"
+  },
+  {
+    "id": "5055444B95626234950113",
+    "name": "Nabiganj",
+    "level": "ADM3",
+    "populationEstimate": 464258.34,
+    "validCells": 533,
+    "unit": "persons"
+  },
+  {
+    "id": "5055444B11792824344189",
+    "name": "Rajnagar",
+    "level": "ADM3",
+    "populationEstimate": 242412.31,
+    "validCells": 404,
+    "unit": "persons"
+  },
+  {
+    "id": "5055444B90768873722388",
+    "name": "Sulla",
+    "level": "ADM3",
+    "populationEstimate": 71687.97,
+    "validCells": 303,
+    "unit": "persons"
+  },
+  {
+    "id": "5055444B97560692768354",
+    "name": "Sunamganj Sadar",
+    "level": "ADM3",
+    "populationEstimate": 323023.4,
+    "validCells": 339,
+    "unit": "persons"
+  },
+  {
+    "id": "5055444B38529052727167",
+    "name": "Sylhet Sadar",
+    "level": "ADM3",
+    "populationEstimate": 758213.15,
+    "validCells": 397,
+    "unit": "persons"
+  },
+  {
+    "id": "5055444B95452950620517",
+    "name": "Tahirpur",
+    "level": "ADM3",
+    "populationEstimate": 159462.28,
+    "validCells": 360,
+    "unit": "persons"
+  },
+  {
+    "id": "5055444B92630668918235",
+    "name": "Zakiganj",
+    "level": "ADM3",
+    "populationEstimate": 202859.04,
+    "validCells": 327,
+    "unit": "persons"
+  }
+]
