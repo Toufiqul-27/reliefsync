@@ -1,0 +1,68 @@
+{
+  "schemaVersion": "1.0.0",
+  "metadata": {
+    "region": "Sylhet Division, Bangladesh",
+    "source": "WorldPop Bangladesh population count raster",
+    "sourceYear": 2020,
+    "sourceFile": "bgd_ppp_2020.tif",
+    "doi": "10.5258/SOTON/WP00645",
+    "sourceUrl": "https://www.worldpop.org/",
+    "retrievedAt": "2026-12-31T09:17:20.848Z",
+    "attribution": "WorldPop, University of Southampton",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "raster": {
+      "width": 5596,
+      "height": 7272,
+      "bounds": [
+        88.01041633,
+        20.574583452,
+        92.673749645,
+        26.634583428
+      ],
+      "origin": [
+        88.01041633,
+        26.634583428
+      ],
+      "resolution": [
+        0.0008333333300571842,
+        -0.0008333333300330033
+      ],
+      "nodata": -99999
+    },
+    "method": "Sum non-negative raster population-count cells whose pixel centers fall inside each simplified ADM2 polygon; counts are rounded to the nearest person. This is a modeled 2020 estimate, not observed demand or disaster impact.",
+    "limitations": "Center-based masking does not fractionally allocate boundary cells. Estimates inherit raster and boundary uncertainty and must not be interpreted as verified residents, victims, or relief demand."
+  },
+  "estimates": [
+    {
+      "administrativeArea": "Sunamganj",
+      "adminLevel": "ADM2",
+      "populationEstimate": 2931765,
+      "summedRasterValue": 2931765.342128396,
+      "unit": "persons",
+      "validRasterCells": 454496,
+      "maskedRasterCells": 475493,
+      "bbox": [
+        90.92777883200006,
+        24.56896290700007,
+        91.73499063600008,
+        25.20736202200004
+      ]
+    },
+    {
+      "administrativeArea": "Sylhet",
+      "adminLevel": "ADM2",
+      "populationEstimate": 4439404,
+      "summedRasterValue": 4439404.333070755,
+      "unit": "persons",
+      "validRasterCells": 433784,
+      "maskedRasterCells": 439862,
+      "bbox": [
+        91.63157470800007,
+        24.593442726000035,
+        92.49672878000007,
+        25.187118398000052
+      ]
+    }
+  ]
+}

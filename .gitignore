@@ -27,3 +27,20 @@ dist-ssr
 .env
 .env.*
 !.env.example
+
+# Large raw GIS datasets
+/data/raw/
+/data/processed/
+*.osm.pbf
+*.tif
+*.tiff
+*.shp
+*.shx
+*.dbf
+*.gpkg
+*.zip
+
+
+/.venv/
+__pycache__/
+*.pyc
