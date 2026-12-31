@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "test": "node --test \"src/**/*.test.js\"",
     "test:live": "node --env-file-if-exists=.env.local scripts/check-live-demo.mjs",
-    "test:staff": "node scripts/check-staff.mjs"
+    "test:staff": "node scripts/check-staff.mjs",
+    "verify": "npm test && npm run lint && npm run build"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.5",
@@ -33,5 +34,11 @@
     "globals": "^17.15.0",
     "playwright-core": "^1.66.1",
     "vite": "^8.4.5"
+  },
+  "description": "ReliefSync — collaborative flood relief planning for Bangladesh (SDG 17.17)",
+  "homepage": "https://reliefsync-taupe.vercel.app/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Toufiqul-27/reliefsync.git"
   }
 }

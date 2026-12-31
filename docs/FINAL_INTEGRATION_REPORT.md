@@ -1,36 +1,17 @@
-# ReliefSync final integration report
+# ReliefSync integration report
 
-## Status
+The preliminary build integrates the React workspace, Supabase demo reader, local distribution planner, pilot map and staff previews. [Run the walkthrough](../README.md).
 
-Backend integration is ready for frontend consumption. Existing React components were intentionally not modified while Member 2 continues frontend work. The common entry point is `createIntegrationSnapshot()`; optional GIS assets load lazily through `createProcessedDataLoader()`.
+## Verified on the application build
 
-## Connected engines
+- The full recursive Node suite ran 59 tests. ESLint and the Vite production build passed.
+- The hosted Overview loaded the Supabase demo and the two WorldPop 2020 district estimates.
+- The synthetic food example covered 100 of 170 kits initially and projected coverage of 170 after planning.
+- Searching সুনামগঞ্জ returned a mapped place. The pilot closure changed the route from 1.54 km to 1.61 km.
+- Both public staff panels rendered with demo data. Their controls provide no server-side authorization.
 
-| Engine | Consumer | Status | Evidence |
-|---|---|---|---|
-| Allocation | Optimization/Simulation | Connected adapter | `allocateResources`, 39 passing tests |
-| Distribution/partnership | Missions/partnership | Connected adapter | `planDistribution`, reserved trips and partners |
-| Risk screening | Analytics | Connected adapter | explicit missing/stale indicators |
-| Routing | Map integration | Backend-ready | real pilot graph, Dijkstra/A* verified |
-| GIS/population | Map/analytics | Lazy loader ready | schemas and production URLs verified |
+## Scope
 
-## Datasets
+The test count excludes optional live and browser scripts. Full mobile interaction and print layout checks remain separate. The national index covers place search. The road graph covers a Sunamganj pilot. Environmental services and age-sex summaries are experimental. No field validation or verified flood warning is claimed.
 
-| Dataset | Source | Loaded | UI use | Limitation |
-|---|---|---:|---|---|
-| roads-pilot.json | OpenStreetMap | Yes | Computed planning routes | Conditions and flood safety unverified |
-| adm2-pilot.geojson | geoBoundaries | Yes | Administrative context | No unsupported village joins |
-| adm3-1km-estimates.json | WorldPop 2025 | Yes | Estimated population context | Not demand, victims, or households in need |
-
-All packaged assets are UTF-8 JSON/GeoJSON and served under `/data/processed/`. Open-Meteo remains an external modelled forecast service; FFWC/BWDB remains unavailable unless verified. Risk output is experimental screening, not an official warning.
-
-## Verification
-
-- Real road graph: 35,926 nodes, 73,032 directed edges, 81 components.
-- Dijkstra and A* both returned `ok`; the documented simulated closure returned explicit `no-route`.
-- Preview served the application and all three dataset URLs with HTTP 200.
-- Tests: 40 passed, 0 failed; ESLint passed; production build passed; `git diff --check` passed.
-
-## Limitations and judge flow
-
-Browser automation was unavailable, so desktop/mobile visual navigation, map interaction, report printing, and staff preview remain manual checks. Demonstrate complementary inventory and transport through `distribution.shipments`, `partner`, `reservedTrips`, and `unresolved`; change capacity and recalculate; show a computed pilot route and simulated closure; then show WorldPop as estimated context separate from relief demand.
+See the [integration contract](FINAL_INTEGRATION_GUIDE.md) and [data inventory](DATA_UTILIZATION_REPORT.md).

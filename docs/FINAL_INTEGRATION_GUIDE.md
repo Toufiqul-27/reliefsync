@@ -24,28 +24,16 @@ Each computed section is `{ status: "ready", data }` or `{ status: "unavailable"
 
 `routing.data` is `{ primary, alternatives, scenarios }`; route results include `status`, `geometry` (GeoJSON LineString), `totalDistanceKm`, `estimatedDurationMinutes`, `edgeIds`, and planning assumptions. `risk.data` is the existing `screenFloodRisk` result with `classification`, `indicators`, `dataQuality`, sources, timestamps and limitations. `allocation.data` is the existing `allocateResources` result with `allocations`, `needs`, and `remainingStock`. `distribution.data` is the existing `planDistribution` result with `recommendations`, `shipments`, `released`, `unresolved`, and `remainingStock`.
 
-## Frontend instructions
+## Active frontend
 
-Call the adapter in a service/effect owned by the integration layer and keep the returned object immutable. Bind map features to `routing.data.primary.geometry` only when `routing.status === "ready"`; list `alternatives` and scenario routes separately. Mark route distances and durations as planning estimates. Use `allocation.data.remainingStock` and `distribution.data.shipments` to show conservation and reserved transport trips (`reservedTrips`); `distribution.data.shipments.partner` identifies cross-organization recommendations.
+`useWorkspaceIntegration` loads roads, ADM2 boundaries and the 2020 population envelope through `integrationService.js`. The generic processed loader uses an ADM3 array for its population key. These are different contracts. Render missing measurements as unavailable.
 
-Display the `disclosures` object and each item in `sources`. Real geographic data must retain OpenStreetMap attribution. Population values are estimates, rainfall/risk outputs are modelled forecasts or screening, and route-blockage scenarios are synthetic. Never label them as measured truth or official warnings.
+`ReliefMap.jsx` loads nationalLocations and pilotFacilities separately through the geographic service. A search selection moves the marker. The fixed pilot route has independent endpoints. When the workspace supplies no route request, the map calculates the pilot example using A*.
 
-Example:
+## Repeatable route test
 
-```js
-const loader = createProcessedDataLoader();
-const roads = await loader.load("roads");
-const snapshot = createIntegrationSnapshot(roads.status === "ready" ? {
-  roads: roads.data,
-  routeRequest: { origin: [25.07, 91.40], destination: [25.12, 91.34], algorithm: "astar", blockedSegments: [] },
-  routeScenarios: [{ name: "blocked-road", blockedSegments: ["way-id"] }],
-} : {});
-```
+Run `npm test`. The deployment tests compare Dijkstra and A* from [25.0714052, 91.3992214] to [25.0749511, 91.4109967]. Blocking OSM way 583275402 changes the route from about 1.54 km to 1.61 km. Blocking all edges produces an unreachable result. These are simulated planning constraints.
 
-Verified package smoke test (2026-12-31): roads 2,764 ways / graph 35,926 nodes / 73,032 edges / 81 components; ADM2 boundaries 2 GeoJSON features; ADM3 population 35 estimates. The selected real-road Dijkstra and A* requests both returned `ok`. Blocking edge `236400556:2444313876:2444313877` returned `no-route`; `alternatives` was empty because this component has no remaining path. This is a reproducible planning result, not a claim about current road conditions.
+## Packaging
 
-## Deployment and fallback
-
-`deploymentDataset` is tracked and contains source-attributed asset URLs. Large processed assets are optional and ignored by Git. If an optional asset is unavailable, pass an empty array or omit that input: the adapter returns an unavailable section while inventory-only planning remains usable. A clean checkout therefore does not require ignored local datasets to load or test the application.
-
-The packaged files are UTF-8 JSON/GeoJSON and carry source metadata through `deploymentDataset`: OpenStreetMap contributors (ODbL attribution), WorldPop estimates, and Open-Meteo forecast attribution. Do not redistribute raw source archives, credentials, or generated build output.
+Vite copies tracked files under `public/data/processed/` into `dist/data/processed/`. Raw downloads and the Python environment are unnecessary for the web build. See [data sources](DATA_SOURCES.md) and the [field guide](https://reliefsync-taupe.vercel.app/docs/).

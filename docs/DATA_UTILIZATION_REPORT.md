@@ -1,6 +1,10 @@
 # ReliefSync data utilization report
 
-## Scope
+## Release status
+
+The current map uses the national index, pilot facilities, roads and district boundaries. Overview uses WorldPop 2020. Elevation is packaged as context only. Earlier processing notes below describe intermediate snapshots. See [current integration](FINAL_INTEGRATION_REPORT.md).
+
+## Processing history
 
 This sprint used existing local inputs only. No datasets were downloaded. Raw national archives and rasters remain outside the frontend bundle; compact processed outputs are the deployment surface.
 
@@ -41,7 +45,7 @@ const matches = geo.searchLocations(geo.records(places.data), "Sunamganj");
 - Graph construction: 172.146 ms for 4,971,688-byte road asset.
 - Optimization benchmark: 20 scenarios per strategy; conservation true for all strategies.
 
-## Final audit findings
+## Audit before Geofabrik completion
 
 - The 977 MB Geofabrik shapefile archive is present but **not processed or consumed**. No repository script references the archive; the pipeline uses geoBoundaries GeoJSON instead.
 - The 340 MB national OSM PBF **was consumed** by `scripts/gis/extract_pbf_roads.py` using pyosmium. Its compact pilot output is `data/processed/osm/roads-pilot-from-pbf.json` (55,653,624 B), but the deployed 4,971,688-byte Overpass pilot roads asset is the current frontend routing asset. The national PBF itself is not deployed.
@@ -57,13 +61,13 @@ The local `data/raw/geo/bangladesh-latest-free.shp.zip` archive is **1,024,416,2
 
 | Layer | National features | Output | Output size |
 |---|---:|---|---:|
-| Places | 5,462 | national location index contribution | 2,688,072 B combined index |
+| Places | 5,462 | national location index contribution | 4,868,694 B combined index |
 | POIs | 48,509 | filtered health/emergency index contribution | combined index |
 | Roads | 601,381 | inspected only; existing routing graph reused | not duplicated |
-| Waterways | 38,731 | pilot waterways | 422,683 B |
-| Transport | 4,474 | pilot transport infrastructure | 31,505 B |
+| Waterways | 38,731 | pilot waterways | 424,823 B |
+| Transport | 4,474 | pilot transport infrastructure | 31,526 B |
 
-The generated national index contains **12,693 deduplicated records** with source IDs, names, optional Bengali fields, coordinates, feature type, and source metadata. Pilot outputs contain facilities (299,113 B), waterways, and transport infrastructure. Pilot filtering uses longitude 91.0–92.5 and latitude 24.4–25.3. National places/filtered POIs are Bangladesh-wide. Administrative association fields are not fabricated; future joins must use actual geometry intersections with the boundary layers.
+The generated national index contains **12,693 deduplicated records** with source IDs, names, optional Bengali fields, coordinates, feature type, and source metadata. Pilot outputs contain facilities (299,261 B), waterways, and transport infrastructure. Pilot filtering uses longitude 91.0–92.5 and latitude 24.4–25.3. National places/filtered POIs are Bangladesh-wide. Administrative association fields are not fabricated; future joins must use actual geometry intersections with the boundary layers.
 
 Processing script: `scripts/gis/process_geofabrik.py`. It uses `geopandas`, `pyogrio`, `shapely`, and EPSG:4326 geometry filtering. The compact outputs are exposed through `createGeographicDataService()` as `nationalLocations`, `pilotFacilities`, `pilotWaterways`, and `pilotTransport`; roads continue through the existing compact graph contract.
 
@@ -71,4 +75,4 @@ Processing script: `scripts/gis/process_geofabrik.py`. It uses `geopandas`, `pyo
 
 Implemented and tested: compact asset loading, schema-safe unavailable states, OSM graph routing, road restrictions, location search, facility proximity, boundary/river/shelter loading, population separation from demand, resource conservation, and optimization/partnership adapter contracts.
 
-Pending frontend consumption: Member 2 must bind the geographic service to map/search/population UI. Pending research validation: age-sex raster aggregation beyond the existing processed summaries, a verified flood-station endpoint, and a calibrated vulnerability model. No operational claim should be made for those pending areas.
+The map consumes national search and nearby facility data. Overview uses the WorldPop 2020 ADM2 estimates. Other packaged files are not necessarily displayed. Pending research validation: age-sex raster aggregation beyond the existing processed summaries, a verified flood-station endpoint, and a calibrated vulnerability model. No operational claim should be made for those pending areas.
