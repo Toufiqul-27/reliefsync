@@ -1,4 +1,4 @@
-﻿import { lazy, Suspense, useState, useEffect, useMemo } from "react";
+﻿import { lazy, Suspense, useState, useEffect } from "react";
 import {
   Activity,
   Boxes,
@@ -20,7 +20,7 @@ import Missions from "./Missions";
 import Boundary from "./Boundary";
 const Simulation = lazy(() => import("./Simulation"));
 import { fetchDemo } from "./supabase.js";
-import { planDistribution } from "./engine.js";
+import { useWorkspaceIntegration } from "./services/useWorkspaceIntegration.js";
 import "./App.css";
 const MapView = lazy(() => import("./ReliefMap"));
 const Analytics = lazy(() =>
@@ -128,7 +128,9 @@ function App() {
     return () => controller.abort();
   }, [revision]);
   const data = workspace || backend.data || initial;
-  const plan = useMemo(() => planDistribution(data), [data]);
+  const { assets: integrationAssets, snapshot: integration } =
+    useWorkspaceIntegration(data);
+  const plan = integration.distribution.data;
   const source = workspace
     ? "Browser draft"
     : backend.state === "online"
@@ -250,6 +252,27 @@ function App() {
             Reload demo data
           </button>
         </div>
+        <details className="provenance">
+          <summary>Data sources and limitations</summary>
+          <ul>
+            {Object.entries(integration.disclosures).map(([key, value]) => (
+              <li key={key}>
+                <b>{key}:</b> {value}
+              </li>
+            ))}
+          </ul>
+          <ul>
+            {integration.sources.map((item, index) => (
+              <li key={item.name + index}>
+                <a href={item.url} target="_blank" rel="noopener noreferrer">
+                  {item.name}
+                </a>{" "}
+                · {item.attribution}
+                {item.license ? " · " + item.license : ""}
+              </li>
+            ))}
+          </ul>
+        </details>
         {notice && (
           <div className="notice" role="status">
             {notice}
@@ -266,11 +289,13 @@ function App() {
               </section>
             }
           >
-            {page === "Overview" && <Overview {...{ data, plan, source }} />}
+            {page === "Overview" && (
+              <Overview {...{ data, plan, source, integrationAssets }} />
+            )}
             {["Dashboard", "Optimization", "Reports"].includes(page) && (
               <Analytics
                 key={page}
-                {...{ page, data, category, choose, plan }}
+                {...{ page, data, category, choose, plan, integration }}
               />
             )}
             {["Resources", "Village needs"].includes(page) && (
@@ -280,9 +305,15 @@ function App() {
                 {...{ data, save }}
               />
             )}
-            {page === "Disaster map" && <MapView {...{ data, plan }} />}
-            {page === "Simulation" && <Simulation data={data} />}
-            {page === "Partnerships" && <Missions {...{ data, plan, save }} />}
+            {page === "Disaster map" && (
+              <MapView {...{ data, plan, integration, integrationAssets }} />
+            )}
+            {page === "Simulation" && (
+              <Simulation data={data} integrationAssets={integrationAssets} />
+            )}
+            {page === "Partnerships" && (
+              <Missions {...{ data, plan, save, integration }} />
+            )}
           </Suspense>
         </Boundary>
       </main>

@@ -4,7 +4,7 @@ This local branch extends the preliminary demo from main commit de7060c. Run npm
 
 ## Connecting the data owners' work
 
-App.jsx owns routing, read-only source selection, draft persistence and one memoized call to planDistribution per workspace change. Simulation.jsx owns a separate snapshot and calls that same engine. Connect additional observations at the normalized workspace boundary after fetchDemo resolves. Supply timestamps from the source. Draft edit times and observation times have different meanings.
+App.jsx owns hash navigation, read-only source selection, draft persistence and the workspace integration-hook lifecycle. `integrationService.js` loads packaged assets independently and creates a snapshot from normalized workspace records. Simulation.jsx recomputes a separate snapshot from its cloned scenario. Connect additional observations at the normalized workspace boundary after fetchDemo resolves. Supply timestamps from the source. Draft edit times and observation times have different meanings.
 
 | Concept | Contract used by the frontend |
 | --- | --- |
@@ -17,9 +17,46 @@ App.jsx owns routing, read-only source selection, draft persistence and one memo
 | Mission records | Optional missions with id, supplierId, transportProviderId, villageId, resourceType, quantity, status and createdAt. Supply history entries as status/time pairs. These records are read-only. Local requests retain the existing requests field and support legacy string IDs. New local reviews store snapshots, dates and history. |
 | Provenance | Supply updatedAt and source at observation/location level and updatedAt for the source dataset. Missing values display as unavailable. |
 
-This frontend branch does not yet consume the deployment catalog below. The separate deployment data package now provides a bounded OSM pilot road network and two 2020 ADM2 boundaries; local route results remain planning estimates, not backend-verified routes. No station series, verified routing service, or mission transaction API is configured. Existing synthetic village road access and conceptual supply connections remain distinct from the packaged GIS data. Replacing local mission transitions requires backend-confirmed responses, permission checks and reservation/dispatch contracts from the team leader. Leave the local simulation available separately.
+The frontend now consumes the deployment catalog below through an integration service. It loads roads, boundaries and population independently, shows per-asset loading/unavailable states, and passes packaged roads plus current workspace data into the adapter. The map displays packaged OSM roads and boundaries and draws route geometry only from an available adapter route result. No route request is currently supplied by the Supabase demo, so the deployed demo correctly reports routing unavailable; it does not draw connector paths. Local route results, when supplied, remain planning estimates, not backend-verified routes.
 
-Review the branch locally and run npm test, npm run lint and npm run build before team integration. Screenshots in screenshots/ depict synthetic data. No deployment or submission steps are part of this handoff.
+No station series, live routing service, risk observations, mission transaction API, dispatch confirmation or permission-enforcement API is configured. Existing synthetic village road access and local access changes remain distinct from the packaged GIS data and do not identify OSM ways. Partnership suggestions and request/review actions are demonstration-only browser state, not backend reservations or dispatch. The demo connection indicator and local UI must not be presented as production authentication or authorization. The backend/data owners need to supply the normalized `routeRequest` (`origin`/`destination` as `[latitude, longitude]`), optional named `routeScenarios` with OSM way or directed edge IDs in `blockedSegments`, and any supported risk/mission/dispatch records through the contracts in `docs/FINAL_INTEGRATION_GUIDE.md`.
+
+## Frontend adapter integration
+
+The app loads the packaged GIS assets through `src/services/integrationService.js` and memoizes the adapter snapshot at the workspace boundary. Dashboard population indicators consume the WorldPop asset; the map consumes the road and boundary assets; Optimization, Dashboard and Partnerships consume the adapter distribution; the simulator recomputes an isolated snapshot for scenario changes. Missing assets and route requests remain explicitly unavailable. Route distances are labeled as planning estimates, closures in local simulation are labeled synthetic/unverified, and local partnership requests do not reserve or dispatch resources. Admin and Moderator panels are not present in the primary navigation.
+
+## Current integration verification
+
+- `npm test`: 22 passed, 0 failed.
+- `node --test src/core/*.test.js`: 14 passed, 0 failed, including packaged road routing, directed restrictions, blocked-way alternatives and no-route handling.
+- `npm run lint`: passed.
+- `npm run build`: passed.
+- Browser smoke check: Overview, Map, Optimization, Partnerships and Simulation at 360, 390, 768, 1366 and 1920px (25 view/page combinations); no document horizontal overflow or browser console/page errors. Mobile navigation opened and closed, optimization produced its recommendation view, the map reported its missing route request without drawing a connector, and a simulated road blockage reset to baseline. Admin/Moderator links were absent from navigation.
+- Mobile tables now retain readable column widths and scroll within their container; the 360px dashboard and 1366px map screenshots were captured during verification.
+
+## Backend/API dependencies and remaining limitations
+
+- The existing demo supplies only organizations, villages, resources, needs and allocations. It currently has no normalized route request, so the map cannot show a calculated route.
+- Real route scenarios require engine input with origin/destination coordinates and `blockedSegments` containing processed OSM way IDs or directed edge IDs. The simulator's generic road-access toggle does not provide those IDs.
+- Risk observations/forecasts, mission transaction responses, reservation/dispatch confirmation and server-side authorization are not wired. Partnership requests and reviews remain local demonstration state.
+- The packaged OSM network is a bounded Sylhet pilot; the demo's synthetic village locations mostly fall outside it. No route result should be inferred for those villages.
+
+## Changed files for frontend adapter integration
+
+- `src/App.jsx`
+- `src/Overview.jsx`
+- `src/ReliefMap.jsx`
+- `src/Analytics.jsx`
+- `src/Missions.jsx`
+- `src/Simulation.jsx`
+- `src/App.css`
+- `src/services/integrationService.js`
+- `src/services/useWorkspaceIntegration.js`
+- `src/integrationService.test.js`
+- `docs/FINAL_INTEGRATION_GUIDE.md`
+- `frontend-review/INTEGRATION.md`
+
+Review the branch manually before team integration; the test, lint, build and browser results above are the actual local verification. Captured screens depict synthetic demonstration data. No deployment or submission steps are part of this handoff.
 
 ## Local verification
 

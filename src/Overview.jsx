@@ -2,7 +2,7 @@
 import { categories, metrics, units } from "./data";
 import { coverage, dateLabel, partners } from "./operations";
 
-export default function Overview({ data, plan, source }) {
+export default function Overview({ data, plan, source, integrationAssets }) {
   const count = (rows) => new Set(rows.map((r) => r.owner)).size;
   const transport = data.inventory
     .filter((r) => r.type === "Transport")
@@ -86,6 +86,39 @@ export default function Overview({ data, plan, source }) {
             </tbody>
           </table>
         </div>
+      </section>
+      <section>
+        <h2>Population indicators</h2>
+        {integrationAssets.population.status === "loading" && (
+          <p role="status">Loading modeled population estimates…</p>
+        )}
+        {integrationAssets.population.status === "unavailable" && (
+          <p role="alert">
+            Population estimates unavailable:{" "}
+            {integrationAssets.population.reason}
+          </p>
+        )}
+        {integrationAssets.population.status === "ready" && (
+          <>
+            <p>
+              WorldPop modeled {integrationAssets.population.data.metadata.sourceYear} estimates.
+              They are not confirmed disaster impact or relief demand.
+            </p>
+            <div className="metrics">
+              {integrationAssets.population.data.estimates.map((area) => (
+                <article key={area.administrativeArea}>
+                  <small>{area.administrativeArea} · {area.adminLevel}</small>
+                  <strong>{area.populationEstimate.toLocaleString()}</strong>
+                  <span>{area.unit} · estimate</span>
+                </article>
+              ))}
+            </div>
+            <small>
+              {integrationAssets.population.data.metadata.attribution} ·{" "}
+              {integrationAssets.population.data.metadata.license}
+            </small>
+          </>
+        )}
       </section>
       <div className="cards">
         {[

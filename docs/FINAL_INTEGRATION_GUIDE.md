@@ -1,6 +1,6 @@
-# Final backend integration guide
+# Final integration guide
 
-This guide is the contract for the separately developed frontend. It requires no imports from `App.jsx` or any frontend component.
+This guide documents the adapter contract consumed by the judge-facing frontend. The frontend calls the adapter through its integration service; backend/data owners can provide the same normalized inputs without importing `App.jsx` or any frontend component.
 
 ## Import
 
@@ -23,9 +23,15 @@ Each computed section is `{ status: "ready", data }` or `{ status: "unavailable"
 
 ## Frontend instructions
 
-Call the adapter in a service/effect owned by the integration layer and keep the returned object immutable. Bind map features to `routing.data.primary.geometry` only when `routing.status === "ready"`; list `alternatives` and scenario routes separately. Mark route distances and durations as planning estimates. Use `allocation.data.remainingStock` and `distribution.data.shipments` to show conservation and reserved transport trips (`reservedTrips`); `distribution.data.shipments.partner` identifies cross-organization recommendations.
+The frontend loads the three packaged assets independently through `src/services/integrationService.js`, then calls the adapter with the current normalized workspace. A failed asset is reported as unavailable without preventing the other assets or inventory-only distribution from loading. The workspace snapshot is recalculated when its inputs change; simulation creates a separate snapshot from a cloned scenario.
+
+Bind map features to `routing.data.primary.geometry` only when `routing.status === "ready"` and the route result has status `"ok"` and valid LineString coordinates; list alternatives and scenario routes separately. If no `routeRequest` is supplied, routing remains unavailable and the map does not draw connector paths. Mark route distances and durations as planning estimates. Use `allocation.data.remainingStock` and `distribution.data.shipments` to show conservation and reserved transport trips (`reservedTrips`); `distribution.data.shipments.partner` identifies the transport organization in a cross-organization recommendation.
 
 Display the `disclosures` object and each item in `sources`. Real geographic data must retain OpenStreetMap attribution. Population values are estimates, rainfall/risk outputs are modelled forecasts or screening, and route-blockage scenarios are synthetic. Never label them as measured truth or official warnings.
+
+The current Supabase demo fetches and normalizes organizations, villages, resources, needs, and allocations only. It does not provide a route request, route scenarios, live road status, risk observations, mission transactions, or dispatch confirmations. To enable actual route geometry, pass `routeRequest` with origin and destination `[latitude, longitude]` coordinates; optional `blockedSegments` must contain processed OSM way IDs or directed edge IDs. To display alternate blockage outcomes, pass `routeScenarios` with scenario names and `blockedSegments`. A village road-access change in the simulator alone is not a GIS road blockage.
+
+Partnership suggestions and local request/review actions are demonstration-only: there is no reservation, permission enforcement, or dispatch API. Do not treat the demo's connection indicator or local edits as production authentication or backend authorization.
 
 ## Deployment and fallback
 
