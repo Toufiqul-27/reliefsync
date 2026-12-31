@@ -24,7 +24,7 @@ function Select({ label, value, values, onChange }) {
   return (
     <label>
       {label}
-      <select value={value} onChange={(e) => onChange(e.target.value)}>
+      <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}>
         {values.map((v) => (
           <option key={v}>{v}</option>
         ))}
