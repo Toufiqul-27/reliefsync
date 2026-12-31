@@ -1,0 +1,2 @@
+export function roadsFromOverpassDocument(document) { return (document?.elements || []).filter(e => e.type === "way" && Array.isArray(e.nodes) && Array.isArray(e.geometry)).map(e => ({ id: e.id, nodes: e.nodes, geometry: e.geometry, tags: e.tags || {} })); }
+export async function loadProcessedRoads(url = "/data/processed/osm/roads-pilot.json", fetchImpl = globalThis.fetch) { const response = await fetchImpl(url); if (!response.ok) throw new Error(`Processed road dataset returned HTTP ${response.status}`); return roadsFromOverpassDocument(await response.json()); }

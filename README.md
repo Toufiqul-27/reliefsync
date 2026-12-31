@@ -21,6 +21,40 @@ No registration or credentials are required. Choose Dashboard → Food. Of 170 r
 
 Partnerships pairs the supplier with a boat operator. A request is a browser-local simulation. Switch to Transport in Optimization to inspect trip reservations. Use Disaster map to see locations and Reports to print a per-resource comparison.
 
+## Submission story and repeatable judging scenario
+
+ReliefSync demonstrates SDG 17.17 through a concrete partnership workflow: NGOs and transport partners contribute resources, local needs expose gaps, and a transparent planner explains how limited stock is coordinated across organizations. Intended users are NGO coordinators, volunteer dispatchers, local response partners and public-sector coordinators.
+
+1. Open the demo without an account and select **Dashboard → Food**.
+2. Note 170 requested kits, 70 missing in Joypur, and 30 excess in Lakshmipur.
+3. Open **Optimization → Optimize Distribution**.
+4. Confirm the recommendation releases traceable planned excess, uses available stock, and displays before/after coverage.
+5. Select **Transport** to inspect recorded trip reservations and **Partnerships** to submit a local simulated request.
+6. Select **Disaster map** and **Reports** to inspect locations and print the comparison.
+7. Use **Reload demo data** before repeating the scenario.
+
+The bundled relief scenario is synthetic. The map basemap and regional GIS processing artifacts use real-source inputs, but displayed relief needs, organizations, road status and partnership activity are not field observations.
+
+## Architecture, adoption and limitations
+
+React/Vite provides the workspace; the existing allocation engine performs deterministic, category-separated planning with traceable excess reclamation and recorded transport reservations. Supabase is an optional read-only demo source with a bundled fallback. Leaflet/OSM provide the map. Python preprocessing under `scripts/gis/` validates regional GIS artifacts; JavaScript modules under `src/core/` contain routing, risk-screening and optimization prototypes. Large raw and generated GIS files remain excluded from Git.
+
+The practical adoption model is lightweight: start with a shared read-only coordination view, import verified partner inventories and needs, and keep final dispatch decisions with accountable human operators. No registration or paid service is required for the fallback demo.
+
+Routes are not verified flood-safe navigation. Risk screening is uncalibrated and cannot declare flood extent or road blockage. The demo does not prove real humanitarian impact. Authentication, RBAC, realtime collaboration, nationwide routing and administrative panels are intentionally out of scope for this submission.
+
+## Verification
+
+```sh
+npm ci
+npm test
+npm run lint
+npm run build
+npm run dev
+```
+
+The current local verification is 33 JavaScript tests passing, ESLint passing and a successful production build. See `docs/SUBMISSION_READINESS.md` for the manual release checklist.
+
 ## Implementation and limitations
 
 The React client reads five tables from Supabase REST with read-only demo policies. When unavailable, a labeled bundled dataset is used. Edits and requests persist only in this browser. The planner ranks by urgency and proportional shortage, then uses straight-line distance to choose compatible suppliers. It conserves inventory and reserves a recorded boat trip per boat shipment. It does not verify payloads, live routes, delivery, weather or field safety. Quantities, locations, road conditions, agencies and requests are simulated. Recommendations are calculated locally. No notifications or real dispatches are sent.
