@@ -1,9 +1,11 @@
-# GIS processing
+# GIS processing and deployment package
 
-Run `\.venv\Scripts\python.exe scripts/gis/phase1_process.py` from the repository root. The script reads only local files under `data/raw/` and writes reviewable artifacts under `data/processed/`.
+## Packaged pilot
 
-The pilot is the union of the Sylhet and Sunamganj ADM2 geometries from `ADM2.geojson`. ADM1/ADM2/ADM3 boundaries are intersected with that union. OSM Overpass records are retained when their point, center, or way bounds intersect the same union. Source geometries and OSM attribution metadata are retained; no national-scale raw file is rewritten.
+The deployment catalog references three checked-in assets under `public/data/processed/`:
 
-The manifest records file size, JSON record count, raster CRS, dimensions, nodata, bounds, resolution, and a finite-value sample. Missing and invalid files are separate from validated files. JSON is read as UTF-8 with BOM support and output is written as UTF-8 with Bengali text preserved.
+- `osm/roads-pilot.json`: bounded OSM API city extract with ordered node IDs, geometry, original way tags, retrieval metadata, attribution, and ODbL 1.0 license.
+- `boundaries/adm2-pilot.geojson`: geoBoundaries 2020 Sylhet and Sunamganj ADM2 features with CC BY 3.0 IGO source metadata.
+- `population/adm2-worldpop-2020.json`: WorldPop 2020 population-count raster sums for those ADM2 areas with CC BY 4.0 source metadata and method/limitations.
 
-The current run validates 77 local datasets and generates boundary, OSM, population, age-sex, and climate outputs. Raw PBF/ZIP data and `.venv` remain excluded from version control.
+The map extract was requested for bbox `91.845,24.895,91.86,24.91` and filtered to routable highway ways using the existing road-class exclusions in `scripts/gis/extract_pbf_roads.py`. The package contains only the processed pilot assets; raw downloads, full-country extracts, and Python environments are excluded. Road access/oneway tags are retained, but turn restrictions, detailed vehicle profiles, live road conditions, and flood safety are not modeled.

@@ -1,0 +1,4 @@
+Road data © OpenStreetMap contributors.
+Source extract: https://api.openstreetmap.org/api/0.6/map?bbox=91.845,24.895,91.86,24.91
+The derived road database is available under the Open Database License (ODbL) 1.0:
+https://opendatacommons.org/licenses/odbl/1-0/

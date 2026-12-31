@@ -1,14 +1,15 @@
-# Phase 1 data sources
+# Data sources and packaged deployment assets
 
-## Verified integrations
+## Packaged geographic data
 
-- **Open-Meteo Forecast API** — `GET https://api.open-meteo.com/v1/forecast`; documented hourly `precipitation` is returned in millimetres when `precipitation_unit=mm`. It is forecast data, not a river observation. Documentation: https://open-meteo.com/en/docs (checked 2026-12-31).
-- **FFWC/BWDB** — official sites `https://ffwc.gov.bd/` and `https://api.ffwc.gov.bd/` were checked from this environment on 2026-12-31 but both were unreachable. No endpoint path or response schema was assumed, and no readings were imported. Configure `fetchFloodStations({ endpoint })` only after independently verifying a permitted endpoint and its schema.
+- **Roads:** [OpenStreetMap](https://www.openstreetmap.org/copyright) map API extract for Sylhet city, bounding box `91.845,24.895,91.86,24.91`, retrieved 2026-12-31. The packaged pilot retains OSM way IDs, ordered node references, geometry, and OSM way tags including one-way/access restrictions. Attribution: © OpenStreetMap contributors. The derived road database is distributed under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Turn restrictions and detailed vehicle profiles are not implemented by the routing engine.
+- **Boundaries:** geoBoundaries Bangladesh ADM2 2020 snapshot, filtered to Sylhet and Sunamganj; source attribution: geoBoundaries (BBS/OCHA ROAP); [CC BY 3.0 IGO](https://creativecommons.org/licenses/by/3.0/igo/).
+- **Population:** WorldPop Bangladesh `bgd_ppp_2020.tif`, DOI [10.5258/SOTON/WP00645](https://doi.org/10.5258/SOTON/WP00645), aggregated for those two ADM2 geometries; attribution: WorldPop, University of Southampton; [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Values are modeled 2020 estimates, not observed residents, disaster victims, or verified relief demand.
 
-## Geographic records
+The deployment catalog at `src/data/deploymentDataset.js` points to tracked static assets under `public/data/processed/`. Source files, raw downloads, and processing environments are not part of the deployment package.
 
-This phase adds validation utilities but no fabricated locality, NGO, station, or boundary records. Coordinates must be supplied with a source URL, verification date, and license. OpenStreetMap attribution remains required for the existing basemap: https://www.openstreetmap.org/copyright.
+## Other sources and limitations
 
-## Licensing and provenance
-
-Open-Meteo documents free non-commercial API access and attribution requirements in its documentation. FFWC/BWDB reuse terms and any API terms must be confirmed before publishing station data. The repository contains no copied government readings.
+- **Open-Meteo Forecast API** — `GET https://api.open-meteo.com/v1/forecast`; documented hourly `precipitation` is returned in millimetres when `precipitation_unit=mm`. It is forecast data, not a river observation. Documentation: https://open-meteo.com/en/docs.
+- **FFWC/BWDB** — no verified endpoint path or response schema is configured. Do not treat unavailable readings as zero or fabricate station data.
+- OSM-derived routes are planning estimates, not verified flood-safe navigation. Simulated road closures are scenarios, not confirmed real-world events.

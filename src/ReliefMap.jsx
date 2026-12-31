@@ -27,9 +27,10 @@ const layers = [
   "Critical shortages",
   "Excess allocations",
   "River stations",
-  "Road blockages",
+  "Simulated road closures",
   "Transport providers",
-  "Proposed paths",
+  "OSM road pilot",
+  "Engine-calculated routes",
   "Administrative boundaries",
 ];
 const icons = new Map();
@@ -134,7 +135,14 @@ function Details({ entry, plan }) {
       </p>
       {kind === "Village" && (
         <>
-          <p>Road access · {item.roadStatus || "Unavailable"}</p>
+          <p>
+            Road access ·{" "}
+            {item.roadStatus === "blocked"
+              ? item.roadStatusVerified === true && item.roadStatusSource
+                ? "Reported closure · " + item.roadStatusSource
+                : "Simulated closure · not verified"
+              : item.roadStatus || "Unavailable"}
+          </p>
           {rows.map((r) => (
             <div key={r.id}>
               <h3>
@@ -236,9 +244,36 @@ const defaults = {
   resource: "All",
   urgency: "All",
 };
-export default function ReliefMap({ data, plan }) {
+function routePositions(route) {
+  const coordinates = route?.geometry?.coordinates;
+  if (route?.geometry?.type !== "LineString" || !Array.isArray(coordinates)) {
+    return null;
+  }
+  const points = coordinates.map((point) =>
+    Array.isArray(point) &&
+    point.length >= 2 &&
+    Number.isFinite(point[0]) &&
+    Number.isFinite(point[1]) &&
+    Math.abs(point[1]) <= 90 &&
+    Math.abs(point[0]) <= 180
+      ? [point[1], point[0]]
+      : null,
+  );
+  return points.length >= 2 && points.every(Boolean) ? points : null;
+}
+
+export default function ReliefMap({
+  data,
+  plan,
+  integration,
+  integrationAssets,
+}) {
   const [filters, filter] = useState(defaults),
-    [visible, toggle] = useState(layers.slice(0, 8)),
+    [visible, toggle] = useState([
+      ...layers.slice(0, 8),
+      "OSM road pilot",
+      "Engine-calculated routes",
+    ]),
     [selected, select] = useState(""),
     [fit, refit] = useState(0),
     [full, expand] = useState(false),
@@ -287,7 +322,13 @@ export default function ReliefMap({ data, plan }) {
           ? "Organization"
           : "Unknown";
       const blocked =
-        village && item.roadStatus === "blocked" && enabled("Road blockages");
+        village &&
+        item.roadStatus === "blocked" &&
+        enabled("Simulated road closures");
+      const closureLabel =
+        item.roadStatusVerified === true && item.roadStatusSource
+          ? "Reported closure"
+          : "Simulated closure · not verified";
       const shortage =
         rows.some((r) => coverage(r) === "Critical shortage") &&
         enabled("Critical shortages");
@@ -313,7 +354,7 @@ export default function ReliefMap({ data, plan }) {
         rows,
         state,
         labels: [
-          blocked && "Blocked road",
+          blocked && closureLabel,
           supply && "Available inventory",
           transport && item.transportType,
           shortage && "Critical shortage",
@@ -332,67 +373,72 @@ export default function ReliefMap({ data, plan }) {
       ].map((x) => x.district || "Unspecified"),
     ),
   ];
-  const routes = (data.routes || [])
-    .map((r) => {
-      const points =
-        r.geometry?.type === "LineString" &&
-        Array.isArray(r.geometry.coordinates)
-          ? r.geometry.coordinates.map((p) =>
-              Array.isArray(p) ? position({ position: [p[1], p[0]] }) : null,
-            )
-          : null;
-      const dest = data.villages.find((v) => v.id === r.destinationId),
-        source = data.organizations.find((o) => o.id === r.originId);
-      if (!points?.length || points.length < 2 || !points.every(Boolean))
-        return null;
-      return {
-        ...r,
+  const roadAsset = integrationAssets.roads;
+  const roads = roadAsset.status === "ready" ? roadAsset.data.ways : [];
+  const boundaryAsset = integrationAssets.boundaries;
+  const boundaries =
+    boundaryAsset.status === "ready" ? boundaryAsset.data : null;
+  const roadLines = roads
+    .map((way) => ({
+      id: String(way.id),
+      points: way.geometry.map((point) => [point.lat, point.lon]),
+    }))
+    .filter(
+      (way) =>
+        way.points.length > 1 &&
+        way.points.every(
+          (point) =>
+            Number.isFinite(point[0]) &&
+            Number.isFinite(point[1]) &&
+            Math.abs(point[0]) <= 90 &&
+            Math.abs(point[1]) <= 180,
+        ),
+    );
+  const routeState = integration.routing;
+  const routeData =
+    routeState.status === "ready" ? routeState.data : null;
+  const routeLines = [];
+  const addRoute = (route, role, label, key) => {
+    const points = routePositions(route);
+    if (route.status === "ok" && points) {
+      routeLines.push({
+        key,
+        role,
         points,
-        label: [
-          r.status,
-          r.transportMode,
-          r.verified ? "Verified geometry" : "Unverified geometry",
-          Number.isFinite(r.distanceKm) && r.distanceKm + " km",
-          Number.isFinite(r.durationMinutes) && r.durationMinutes + " min",
-          r.costLabel,
-        ]
-          .filter(Boolean)
-          .join(" · "),
-        dest,
-        source,
-      };
-    })
-    .filter(Boolean);
-  for (const s of plan.shipments.filter(typeMatch)) {
-    const source = data.organizations.find((o) => o.name === s.source),
-      dest = data.villages.find((v) => v.name === s.village);
-    if (routes.some((r) => r.source === source && r.dest === dest)) continue;
-    if (position(source) && position(dest))
-      routes.push({
-        id: s.id,
-        source,
-        dest,
-        points: [position(source), position(dest)],
-        transportMode: s.partner ? "boat" : "road",
-        label: "Illustrative connection · " + s.source + " → " + s.village,
+        label:
+          label +
+          " · " +
+          route.algorithm +
+          " · " +
+          route.totalDistanceKm.toFixed(2) +
+          " km · planning estimate",
       });
+    }
+  };
+  if (routeData) {
+    addRoute(routeData.primary, "Primary", "Primary route", "primary");
+    const primaryEdges = routeData.primary.edgeIds?.join("|");
+    let alternativeIndex = 0;
+    routeData.alternatives.forEach((route) => {
+      if (route.edgeIds?.join("|") !== primaryEdges) {
+        alternativeIndex += 1;
+        addRoute(
+          route,
+          "Alternative",
+          "Alternative route " + alternativeIndex,
+          "alternative-" + alternativeIndex,
+        );
+      }
+    });
+    routeData.scenarios.forEach(({ scenario, route }, index) => {
+      addRoute(
+        route,
+        "Scenario",
+        "Synthetic scenario · " + (scenario.name || index + 1),
+        "scenario-" + index,
+      );
+    });
   }
-  const lines = routes.filter(
-    (r) =>
-      (filters.district === "All" ||
-        (r.dest?.district || "Unspecified") === filters.district) &&
-      (!filters.search ||
-        [r.dest?.name, r.source?.name].some((s) =>
-          s?.toLowerCase().includes(filters.search.toLowerCase()),
-        )) &&
-      ((filters.resource === "All" && filters.urgency === "All") ||
-        data.needs.some(
-          (n) =>
-            n.owner === r.dest?.name &&
-            typeMatch(n) &&
-            (filters.urgency === "All" || n.urgency === filters.urgency),
-        )),
-  );
   useEffect(() => {
     const close = (e) => {
       if (e.key === "Escape") expand(false);
@@ -465,7 +511,13 @@ export default function ReliefMap({ data, plan }) {
           ))}
         </div>
         {!data.riverStations?.length && <p>River observations unavailable.</p>}
-        {!data.boundaries && <p>Administrative boundaries unavailable.</p>}
+        {roadAsset.status !== "ready" && roadAsset.status !== "loading" && (
+          <p>Road dataset unavailable: {roadAsset.reason}</p>
+        )}
+        {boundaryAsset.status !== "ready" &&
+          boundaryAsset.status !== "loading" && (
+            <p>Administrative boundaries unavailable: {boundaryAsset.reason}</p>
+          )}
       </details>
       <MapContainer
         center={[25.045, 91.48]}
@@ -479,8 +531,11 @@ export default function ReliefMap({ data, plan }) {
         <Viewport
           points={[
             ...entries.map((e) => position(e.item)).filter(Boolean),
-            ...(enabled("Proposed paths")
-              ? lines.flatMap((r) => r.points)
+            ...(enabled("OSM road pilot")
+              ? roadLines.flatMap((road) => road.points)
+              : []),
+            ...(enabled("Engine-calculated routes")
+              ? routeLines.flatMap((route) => route.points)
               : []),
           ]}
           fit={fit}
@@ -497,25 +552,39 @@ export default function ReliefMap({ data, plan }) {
               ),
           }}
         />
-        {enabled("Administrative boundaries") && data.boundaries && (
-          <GeoJSON data={data.boundaries} />
+        {enabled("Administrative boundaries") && boundaries && (
+          <GeoJSON data={boundaries} />
         )}
-        {enabled("Proposed paths") &&
-          lines.map((r) => (
+        {enabled("OSM road pilot") &&
+          roadLines.map((road) => (
             <Polyline
-              key={r.id}
-              positions={r.points}
+              key={road.id}
+              positions={road.points}
+              pathOptions={{
+                color: "#667b86",
+                opacity: 0.7,
+                weight: 2,
+              }}
+              interactive={false}
+            />
+          ))}
+        {enabled("Engine-calculated routes") &&
+          routeLines.map((route) => (
+            <Polyline
+              key={route.key}
+              positions={route.points}
               pathOptions={{
                 color:
-                  r.status === "blocked"
-                    ? "#b12838"
-                    : r.transportMode === "boat"
+                  route.role === "Primary"
+                    ? "#157154"
+                    : route.role === "Alternative"
                       ? "#17679c"
-                      : "#157154",
-                dashArray: r.verified ? undefined : "7 6",
+                      : "#a66c08",
+                weight: route.role === "Primary" ? 5 : 4,
+                dashArray: route.role === "Primary" ? undefined : "7 6",
               }}
             >
-              <Tooltip sticky>{r.label}</Tooltip>
+              <Tooltip sticky>{route.label}</Tooltip>
             </Polyline>
           ))}
         <Locations entries={entries} select={select} />
@@ -526,13 +595,73 @@ export default function ReliefMap({ data, plan }) {
             <b style={{ color: c }}>{s}</b> {k}
           </span>
         ))}
+        {enabled("OSM road pilot") && (
+          <span>
+            <b style={{ color: "#667b86" }}>━</b> OSM pilot road geometry
+          </span>
+        )}
+        {routeLines.map((route) => (
+          <span key={route.key}>
+            <b
+              style={{
+                color:
+                  route.role === "Primary"
+                    ? "#157154"
+                    : route.role === "Alternative"
+                      ? "#17679c"
+                      : "#a66c08",
+              }}
+            >
+              ━
+            </b>{" "}
+            {route.role} route · estimate
+          </span>
+        ))}
       </div>
       {tiles && <p role="status">{tiles}</p>}
-      {enabled("Proposed paths") && (
-        <p>
-          Dashed connections are illustrative or unverified. Solid paths use
-          verified geometry. Red indicates a blockage, blue water transport and
-          green a road proposal.
+      {roadAsset.status === "loading" && (
+        <p role="status">Loading the OSM road pilot…</p>
+      )}
+      {roadAsset.status === "unavailable" && (
+        <p role="alert">Road map data unavailable: {roadAsset.reason}</p>
+      )}
+      {roadAsset.status === "ready" && (
+        <p className="note">
+          {roads.length} OSM pilot ways · {roadAsset.data.metadata.attribution} ·
+          source roads only; blockage and route safety are not verified.
+        </p>
+      )}
+      {boundaryAsset.status === "ready" &&
+        enabled("Administrative boundaries") && (
+          <p className="note">
+            {boundaries.features.length} administrative boundaries ·{" "}
+            {boundaries.metadata.attribution} · {boundaries.metadata.license}
+          </p>
+        )}
+      {routeState.status === "unavailable" && (
+        <p role="status">
+          Routing unavailable:{" "}
+          {roadAsset.status === "unavailable"
+            ? roadAsset.reason
+            : roadAsset.status === "loading"
+              ? "Road dataset is still loading"
+              : !data.routeRequest
+                ? "No route request was supplied by this workspace"
+                : routeState.reason}
+          . No direct connector paths are fabricated.
+        </p>
+      )}
+      {routeData && routeData.primary.status !== "ok" && (
+        <p role="status">
+          Routing engine result: {routeData.primary.status}
+          {routeData.primary.reason ? " · " + routeData.primary.reason : ""}
+        </p>
+      )}
+      {routeData?.primary.status === "ok" && (
+        <p className="note">
+          Primary route · {routeData.primary.totalDistanceKm.toFixed(2)} km ·{" "}
+          {routeData.primary.estimatedDurationMinutes.toFixed(0)} min estimated.
+          All routes are planning estimates, not verified navigation.
         </p>
       )}
       <div className="sectionhead">

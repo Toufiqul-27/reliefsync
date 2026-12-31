@@ -1,7 +1,7 @@
-# Population methodology
+# Packaged population methodology
 
-Population estimates use WorldPop Bangladesh 2025 constrained 1km rasters in their native CRS and units. For each administrative geometry, valid raster cells intersecting the geometry are masked and summed. ADM2 and ADM3 outputs are separate and must not be summed together.
+The deployment asset `public/data/processed/population/adm2-worldpop-2020.json` contains estimates for Sylhet and Sunamganj ADM2. It was generated from WorldPop Bangladesh's `bgd_ppp_2020.tif` population-count raster (DOI `10.5258/SOTON/WP00645`, CC BY 4.0) and the simplified 2020 geoBoundaries ADM2 geometries (CC BY 3.0 IGO).
 
-Age-sex indicators use the 1km age-sex rasters. `childrenUnder5` sums the `00` and `01` bands. `adults65Plus` sums `65`, `70`, `75`, `80`, `85`, and `90`. Female and male totals sum all 20 available age bands for the respective sex. The interpretation of these band labels must be confirmed against the WorldPop release metadata before external publication.
+For each polygon, the processing masks raster cells by pixel-center inclusion and sums non-negative population-count values; the published estimate rounds that sum to the nearest person. The source raster is 5,596 x 7,272 cells with nominal 100 m spacing and nodata value -99,999. ADM2 values are estimates for distinct areas and should not be combined with any future ADM3 totals.
 
-These are modeled 2025 population estimates. They are not confirmed disaster victims, verified relief demand, or evidence that a road or settlement is accessible. Raster uncertainty, boundary vintage, cell-edge effects, and age-band definitions should be disclosed with any downstream use. The processing script records valid-cell counts and writes machine-readable JSON under `data/processed/population/`.
+These are modeled 2020 estimates, not observed residents, confirmed disaster victims, verified relief demand, or evidence that a road or settlement is accessible. Raster uncertainty, boundary vintage, and center-based cell-edge effects should be disclosed with downstream use. The packaged JSON records valid and masked cell counts and source/licensing metadata.

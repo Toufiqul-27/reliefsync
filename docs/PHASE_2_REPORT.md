@@ -1,7 +1,7 @@
 # Phase 2 report
 
-Implemented the modular routing engine under `src/core/` and the processed-dataset adapter. It uses actual OSM way/node identifiers and generated pilot road geometry, supports directed one-way roads including reverse one-way, access restrictions, Dijkstra/A*, snapping limits, blocked-road simulations, alternative routes, and explicit no-route responses.
+The routing engine under `src/core/` uses OSM way/node identifiers and supports directed one-way roads, the available access tags, Dijkstra/A*, snapping limits, blocked-road simulations, alternatives, and explicit no-route responses. It does not model turn restrictions, detailed vehicle profiles, live road conditions, or flood safety.
 
-The actual benchmark is recorded in `docs/BENCHMARK_REPORT.md`. A separate pyosmium pass over the downloaded Geofabrik PBF produced 57,674 pilot-bounding-box road ways and a 55,653,624-byte processed extract. The existing Overpass-derived file remains the default benchmark input because it is the existing curated pilot extract; set `RELIEFSYNC_ROADS` to the PBF output to benchmark that extract.
+The current deployment pilot is the bounded Sylhet city OSM API extract packaged at `public/data/processed/osm/roads-pilot.json` (393 retained ways, 2,338 graph nodes, 4,571 directed edges). No full-country Geofabrik/PBF extract is included in this checkout. Reproducible Dijkstra, A*, blockage, alternatives, and no-route results are recorded in `docs/BENCHMARK_REPORT.md`.
 
-All outputs are planning estimates. They are not verified flood-safe navigation and do not infer road blockage from rainfall or discharge.
+All route outputs are planning estimates. They are not verified flood-safe navigation and do not infer road blockage from rainfall or discharge.

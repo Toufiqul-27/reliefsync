@@ -1,5 +1,7 @@
 # Phase 1 report
 
+> Current-checkout note (2026-12-31): the historical local processing run below is not the deployment package in this branch. Its raw inputs, 2025 population rasters, and generated outputs are not included. The currently packaged geographic assets and their sources are documented in `docs/DATA_SOURCES.md` and `docs/GIS_PROCESSING.md`; population deployment data is WorldPop 2020 for Sylhet and Sunamganj ADM2.
+
 ## Dataset validation and preprocessing (2026-12-31)
 
 `scripts/gis/phase1_process.py` validates the available raw data and produces pilot-area outputs under `data/processed/`. It handles UTF-8 BOM JSON, validates GeoJSON geometry, records raster CRS, dimensions, nodata, bounds and finite samples, and records missing/invalid/validated datasets in `data/processed/dataset-manifest.json`.

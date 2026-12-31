@@ -1,7 +1,7 @@
 ﻿import { units } from "./data";
 import { dateLabel, partners } from "./operations";
 
-export default function Missions({ data, plan, save }) {
+export default function Missions({ data, plan, save, integration }) {
   const suggestions = partners(plan);
   const records = data.requests.map((r) =>
     typeof r === "string" ? { id: r, status: "Pending" } : r,
@@ -37,7 +37,11 @@ export default function Missions({ data, plan, save }) {
   return (
     <>
       <p className="note">
-        Local mission simulation. Requests and reviews stay in this browser.
+        {integration?.distribution.status === "ready"
+          ? "Partnership suggestions come from the current distribution projection."
+          : "Distribution projection unavailable."}{" "}
+        No backend reservation or dispatch is performed. Requests and reviews
+        stay in this browser.
       </p>
       {[...cards.values()].map((m) => (
         <section key={m.id}>
@@ -61,9 +65,10 @@ export default function Missions({ data, plan, save }) {
             <p>Requested · {dateLabel(m.createdAt)}</p>
             {!m.official && m.partner && (
               <p>
-                Matching reason · The planner pairs available{" "}
-                {m.type.toLowerCase()} with {m.reservedTrips} boat trip for{" "}
-                {m.village}.
+                Matching reason · {m.source} supplies compatible{" "}
+                {m.type.toLowerCase()}; {m.partner} provides transport with{" "}
+                {m.reservedTrips || 0} proposed trip
+                {m.reservedTrips === 1 ? "" : "s"} for {m.village}.
               </p>
             )}
             {(m.history || []).map((h, i) => (
@@ -83,7 +88,7 @@ export default function Missions({ data, plan, save }) {
           </details>
           {!m.official && m.status === "Suggested" && (
             <button onClick={() => transition(m, "Pending")}>
-              Request partnership
+              Request partnership locally
             </button>
           )}
         </section>

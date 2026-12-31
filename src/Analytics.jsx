@@ -92,7 +92,7 @@ function Comparison({ rows, type, recommended }) {
   );
 }
 
-function PlanDetails({ rows, plan, category }) {
+function PlanDetails({ rows, plan, category, integration }) {
   const shipments = plan.shipments.filter((s) => s.type === category);
   const released = plan.released.filter((s) => s.type === category);
   const unresolved = plan.unresolved.filter((s) => s.type === category);
@@ -149,10 +149,43 @@ function PlanDetails({ rows, plan, category }) {
           {trips.map((s) => (
             <p key={s.id}>
               {s.partner} → {s.village} · {s.quantity} {units[s.type]}{" "}
-              {s.type.toLowerCase()} · 1 trip
+              {s.type.toLowerCase()} · {s.reservedTrips}{" "}
+              {s.reservedTrips === 1 ? "trip" : "trips"}
             </p>
           ))}
         </>
+      )}
+      {integration?.allocation.status === "ready" && (
+        <details>
+          <summary>Resource-only allocation stock check</summary>
+          <p>
+            {integration.allocation.data.explanation} This check does not
+            reserve transport; the distribution plan below handles access and
+            trip reservations.
+          </p>
+          <div className="scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Organization</th>
+                  <th>Remaining {category.toLowerCase()}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {integration.allocation.data.remainingStock
+                  .filter((stock) => stock.key.endsWith("|" + category))
+                  .map((stock) => (
+                    <tr key={stock.key}>
+                      <td>{stock.key.slice(0, stock.key.lastIndexOf("|"))}</td>
+                      <td>
+                        {stock.quantity} {units[category]}
+                      </td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          </div>
+        </details>
       )}
       <h3>Proposed shipments</h3>
       {shipments.length ? (
@@ -160,11 +193,15 @@ function PlanDetails({ rows, plan, category }) {
           <table>
             <thead>
               <tr>
-                {["Supplier", "Village", "Quantity", "Access / transport"].map(
-                  (k) => (
-                    <th key={k}>{k}</th>
-                  ),
-                )}
+                {[
+                  "Supplier",
+                  "Village",
+                  "Quantity",
+                  "Access / transport",
+                  "Recommendation basis",
+                ].map((k) => (
+                  <th key={k}>{k}</th>
+                ))}
               </tr>
             </thead>
             <tbody>
@@ -177,8 +214,19 @@ function PlanDetails({ rows, plan, category }) {
                   </td>
                   <td>
                     {s.partner
-                      ? s.partner + " · 1 proposed trip"
+                      ? s.partner +
+                        " · " +
+                        s.reservedTrips +
+                        (s.reservedTrips === 1
+                          ? " proposed trip"
+                          : " proposed trips")
                       : s.access + " · direct"}
+                  </td>
+                  <td>
+                    {s.urgency} priority · {s.source} compatible stock
+                    {s.partner
+                      ? " · " + s.partner + " transport reservation"
+                      : " · road-access delivery"}
                   </td>
                 </tr>
               ))}
@@ -203,7 +251,14 @@ function PlanDetails({ rows, plan, category }) {
   );
 }
 
-export function Analytics({ page, data, category, choose, plan }) {
+export function Analytics({
+  page,
+  data,
+  category,
+  choose,
+  plan,
+  integration,
+}) {
   const [shown, show] = useState(location.hash === "#optimization/run");
   const rows = data.needs.filter((r) => r.type === category);
   const opt = page === "Optimization",
@@ -266,7 +321,7 @@ export function Analytics({ page, data, category, choose, plan }) {
             {opt && (
               <details open>
                 <summary>Why this recommendation?</summary>
-                <PlanDetails {...{ rows, plan, category }} />
+                <PlanDetails {...{ rows, plan, category, integration }} />
               </details>
             )}
             <Comparison
