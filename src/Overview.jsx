@@ -136,3 +136,17 @@ export default function Overview({ data, plan, source, integrationAssets }) {
     </>
   );
 }
+
+export function ImpactTable({data, plan}) {
+  return <div className="scroll"><table className="impact-table" aria-label="Current and projected demand fulfillment">
+    <thead><tr>{["Resource","Available inventory","Current shortage","Projected shortage","Demand covered"].map(label=><th scope="col" key={label}>{label}</th>)}</tr></thead>
+    <tbody>{categories.map(type=>{
+      const rows=data.needs.filter(r=>r.type===type);
+      const before=metrics(rows);
+      const after=metrics(rows.map(r=>({...r,allocated:plan.recommendations[r.id]})));
+      const inventory=data.inventory.filter(r=>r.type===type).reduce((n,r)=>n+r.qty,0);
+      return <tr key={type}><th scope="row">{type}</th><td>{inventory} {units[type]}</td><td>{before.unmet} {units[type]}</td><td>{after.unmet} {units[type]}</td><td>
+        {before.coverage===null ? "No recorded demand" : <><b>{before.coverage}% → {after.coverage}%</b><progress aria-label={type+" projected demand coverage"} value={after.coverage} max="100"/></>}
+      </td></tr>;
+    })}</tbody></table></div>;
+}

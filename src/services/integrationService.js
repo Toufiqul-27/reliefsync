@@ -6,13 +6,13 @@ const parsers = {
   roads(document) {
     const ways = roadsFromOverpassDocument(document);
     if (!ways.length) throw new Error("Road asset contains no usable ways.");
-    return { ways, metadata: document.metadata || {} };
+    return { ways, metadata: document.metadata || { attribution: deploymentDataset.sources[0].attribution } };
   },
   boundaries(document) {
     if (document.type !== "FeatureCollection" || !Array.isArray(document.features)) {
       throw new Error("Boundary asset is not a GeoJSON FeatureCollection.");
     }
-    return document;
+    return { ...document, metadata: document.metadata || deploymentDataset.sources[1] };
   },
   population(document) {
     if (!Array.isArray(document.estimates)) {
@@ -39,7 +39,7 @@ export async function loadDeploymentAssets({
   fetchImpl = globalThis.fetch,
   signal,
 } = {}) {
-  const keys = Object.keys(deploymentDataset.assets);
+  const keys = Object.keys(parsers);
   const results = await Promise.allSettled(
     keys.map((key) => fetchAsset(key, fetchImpl, signal)),
   );

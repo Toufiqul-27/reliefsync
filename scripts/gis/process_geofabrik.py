@@ -5,7 +5,7 @@ extracted into Git or copied into the deployment bundle. Roads are inspected
 and counted but the existing compact OSM graph remains the routing source.
 """
 from pathlib import Path
-import json, time
+import json, time, math
 import geopandas as gpd
 import pyogrio
 
@@ -14,6 +14,15 @@ ZIP = ROOT / "data/raw/geo/bangladesh-latest-free.shp.zip"
 OUT = ROOT / "data/processed/geofabrik"
 PILOT = (91.0, 24.4, 92.5, 25.3)  # minx,miny,maxx,maxy
 SOURCE = {"name": "Geofabrik/OpenStreetMap", "url": "https://download.geofabrik.de/asia/bangladesh.html", "license": "OpenStreetMap ODbL", "archive": str(ZIP.relative_to(ROOT))}
+
+def clean_json(value):
+    if isinstance(value, float) and not math.isfinite(value):
+        return None
+    if isinstance(value, dict):
+        return {key: clean_json(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [clean_json(item) for item in value]
+    return value
 
 def path(layer): return f"/vsizip/{ZIP.as_posix()}/{layer}.shp"
 def read(layer, columns, bbox=None): return pyogrio.read_dataframe(path(layer), columns=columns, bbox=bbox)
@@ -27,7 +36,7 @@ def records(frame, kind):
     return result
 def write(name, data, coverage):
     OUT.mkdir(parents=True, exist_ok=True); value = {"schemaVersion": "1.0.0", "generatedAt": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "coverage": coverage, "source": SOURCE, "records": data}
-    target = OUT / name; target.write_text(json.dumps(value, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8"); return target.stat().st_size
+    target = OUT / name; target.write_text(json.dumps(clean_json(value), allow_nan=False, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8"); return target.stat().st_size
 
 def main():
     started = time.perf_counter(); OUT.mkdir(parents=True, exist_ok=True)

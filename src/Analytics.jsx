@@ -1,4 +1,4 @@
-﻿import { useState } from "react";
+import { useState } from "react";
 import {
   BarChart,
   Bar,
@@ -12,6 +12,8 @@ import {
 import { ArrowRight, Printer } from "lucide-react";
 import { categories, metrics, units } from "./data";
 
+import { ImpactTable } from "./Overview";
+import CommunityIntelligence from "./CommunityIntelligence";
 export function Summary({ data, category, choose }) {
   const rows = data.needs.filter((r) => r.type === category),
     m = metrics(rows),
@@ -208,7 +210,7 @@ function PlanDetails({ rows, plan, category, integration }) {
               {shipments.map((s) => (
                 <tr key={s.id}>
                   <td>{s.source}</td>
-                  <td>{s.village}</td>
+                  <td>{s.village}<br/><small>{s.urgency} priority · {s.access}</small></td>
                   <td>
                     {s.quantity} {units[s.type]}
                   </td>
@@ -265,6 +267,7 @@ export function Analytics({
     report = page === "Reports";
   return (
     <>
+      {report && <section><h2>Projected fulfillment by resource</h2><ImpactTable {...{data,plan}}/><p className="note">Projection from the full synthetic plan. Local partnership decisions do not confirm dispatch or delivery.</p></section>}
       <Summary {...{ data, category, choose }} />
       {opt && (
         <section>
@@ -274,9 +277,9 @@ export function Analytics({
             transport trips and traceable excess. Changes to any record are
             reflected in the next recommendation.
           </p>
-          <button onClick={() => show(true)}>
+          {shown ? <a className="cta" href="#partnerships">Review NGO partnerships <ArrowRight size={16}/></a> : <button onClick={() => show(true)}>
             Optimize Distribution <ArrowRight size={16} />
-          </button>
+          </button>}
         </section>
       )}
       <section>
@@ -332,6 +335,7 @@ export function Analytics({
           </>
         )}
       </section>
+      {!opt && !report && <CommunityIntelligence data={data} />}
       {report ? (
         <section>
           <div className="sectionhead">

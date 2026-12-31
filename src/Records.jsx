@@ -1,4 +1,4 @@
-﻿import { useState } from "react";
+import { useState } from "react";
 import { Plus, Search, Pencil } from "lucide-react";
 import { categories, units } from "./data";
 export default function Records({ needs = false, data, save }) {
@@ -11,7 +11,7 @@ export default function Records({ needs = false, data, save }) {
     [touched, touch] = useState({});
   const minimum = !needs && draft?.id ? 0 : 1;
   const valid = (v, min) =>
-    v !== "" &&
+    String(v ?? "").trim() !== "" &&
     Number.isSafeInteger(Number(v)) &&
     Number(v) >= min &&
     Number(v) <= 99999999;
@@ -53,8 +53,8 @@ export default function Records({ needs = false, data, save }) {
   const quantityInvalid = draft && !valid(draft.qty, minimum);
   const allocationInvalid = needs && draft && !valid(draft.allocated, 0);
   const invalid =
-    !draft?.owner ||
-    !draft?.type ||
+    !owners.includes(draft?.owner) ||
+    !categories.includes(draft?.type) ||
     quantityInvalid ||
     allocationInvalid ||
     duplicate;

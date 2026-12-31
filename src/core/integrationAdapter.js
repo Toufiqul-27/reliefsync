@@ -12,7 +12,7 @@ const unavailable = (reason) => ({ status: "unavailable", data: null, reason });
  */
 export function createIntegrationSnapshot(input = {}) {
   const roads = Array.isArray(input.roads) ? input.roads : [];
-  const graph = roads.length ? buildRoadGraph(roads, input.routing) : null;
+  const graph = input.routeRequest && roads.length ? buildRoadGraph(roads, input.routing) : null;
   const routeRequest = input.routeRequest;
   const routing = graph && routeRequest
     ? { status: "ready", data: { primary: calculateRoute(graph, routeRequest), alternatives: alternativeRoutes(graph, routeRequest, input.alternativeCount ?? 2), scenarios: simulateRoutes(graph, routeRequest, input.routeScenarios ?? []) } }

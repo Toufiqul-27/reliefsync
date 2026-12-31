@@ -52,14 +52,15 @@ export default function Missions({ data, plan, save, integration }) {
             </em>
           </div>
           <p>
-            <b>{m.source || "Supplier unavailable"}</b> with{" "}
+            Supplier · <b>{m.source || "Unavailable"}</b><br/>Transport provider ·{" "}
             {m.partner || "transport provider unavailable"}
           </p>
           <p>
             {m.quantity ?? "Unknown quantity"} {units[m.type]} · {m.type} ·{" "}
             {m.urgency || "Unknown"} urgency
           </p>
-          <details>
+          {!!m.reservedTrips && <p>Proposed transport reservation · {m.reservedTrips} boat trip(s)</p>}
+          <details open={m.status === "Pending"}>
             <summary>Review mission details and activity</summary>
             <p>Mission ID · {m.id}</p>
             <p>Requested · {dateLabel(m.createdAt)}</p>
@@ -98,6 +99,7 @@ export default function Missions({ data, plan, save, integration }) {
           No complementary stock and transport matches in the current plan.
         </section>
       )}
+      <a href="#reports" className="cta">View projected impact →</a>
     </>
   );
 }

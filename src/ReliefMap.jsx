@@ -1,7 +1,7 @@
-﻿import { useEffect, useState } from "react";
+﻿import { useEffect, useMemo, useState } from "react";
 import {
   MapContainer,
-  TileLayer,
+  CircleMarker, TileLayer,
   Marker,
   Tooltip,
   Polyline,
@@ -54,7 +54,11 @@ function icon(state, glyph) {
     );
   return icons.get(key);
 }
-function Viewport({ points, fit, focus }) {
+import { createGeographicDataService } from "./services/geographicDataService";
+import { buildRoadGraph } from "./core/graphBuilder";
+import { calculateRoute } from "./core/routingEngine";
+const geo = createGeographicDataService();
+function Viewport({ points, fit, focus, target }) {
   const map = useMap();
   const coords = JSON.stringify(points);
   useEffect(() => {
@@ -70,6 +74,9 @@ function Viewport({ points, fit, focus }) {
   useEffect(() => {
     if (focus) map.panTo(focus.split(",").map(Number), { animate: false });
   }, [map, focus]);
+  useEffect(() => {
+    if (target) map.setView(target.position, 14, { animate: false });
+  }, [map, target, coords]);
   return null;
 }
 
@@ -280,89 +287,7 @@ export default function ReliefMap({
     [tiles, setTiles] = useState("Loading basemap…");
   const enabled = (l) => visible.includes(l);
   const set = (k, v) => filter({ ...filters, [k]: v });
-  const typeMatch = (r) =>
-    filters.resource === "All" || r.type === filters.resource;
-  const entries = [];
-  for (const [kind, items] of [
-    ["Village", data.villages],
-    ["Organization", data.organizations],
-    ["Station", data.riverStations || []],
-  ]) {
-    for (const item of items) {
-      if (
-        !item.name
-          .toLowerCase()
-          .includes(filters.search.trim().toLowerCase()) ||
-        (filters.district !== "All" &&
-          (item.district || "Unspecified") !== filters.district)
-      )
-        continue;
-      const village = kind === "Village",
-        org = kind === "Organization";
-      const rows = (village ? data.needs : org ? data.inventory : []).filter(
-        (r) =>
-          r.owner === item.name &&
-          typeMatch(r) &&
-          (!village ||
-            filters.urgency === "All" ||
-            r.urgency === filters.urgency),
-      );
-      if (
-        village &&
-        (filters.urgency !== "All" || filters.resource !== "All") &&
-        !rows.length
-      )
-        continue;
-      if (org && filters.resource !== "All" && !rows.length) continue;
-      const state = village
-        ? Object.keys(states).find((s) =>
-            rows.some((r) => coverage(r) === s),
-          ) || "Unknown"
-        : org
-          ? "Organization"
-          : "Unknown";
-      const blocked =
-        village &&
-        item.roadStatus === "blocked" &&
-        enabled("Simulated road closures");
-      const closureLabel =
-        item.roadStatusVerified === true && item.roadStatusSource
-          ? "Reported closure"
-          : "Simulated closure · not verified";
-      const shortage =
-        rows.some((r) => coverage(r) === "Critical shortage") &&
-        enabled("Critical shortages");
-      const excess =
-        rows.some((r) => coverage(r) === "Excess allocation") &&
-        enabled("Excess allocations");
-      const supply =
-        org && rows.some((r) => r.qty > 0) && enabled("Resource availability");
-      const transport =
-        org &&
-        /boat|road|truck|both/i.test(item.transportType) &&
-        enabled("Transport providers");
-      if (!(
-        (village && (enabled("Villages") || shortage || excess || blocked)) ||
-        (org && (enabled("Relief organizations") || supply || transport)) ||
-        (kind === "Station" && enabled("River stations"))
-      ))
-        continue;
-      entries.push({
-        key: kind + ":" + item.name,
-        kind,
-        item,
-        rows,
-        state,
-        labels: [
-          blocked && closureLabel,
-          supply && "Available inventory",
-          transport && item.transportType,
-          shortage && "Critical shortage",
-          excess && "Excess allocation",
-        ].filter(Boolean),
-      });
-    }
-  }
+  const entries = mapEntries(data, filters, enabled);
   const active = entries.find((e) => e.key === selected);
   const districts = [
     ...new Set(
@@ -394,7 +319,34 @@ export default function ReliefMap({
             Math.abs(point[1]) <= 180,
         ),
     );
-  const routeState = integration.routing;
+  const [index, setIndex] = useState(null);
+  const [target, locate] = useState(null);
+  const [blocked, block] = useState(false);
+  const [facilities, setFacilities] = useState([]);
+  useEffect(() => {
+    let active = true;
+    geo.load("nationalLocations").then(r => {
+      if (active) setIndex((r.data?.records ?? []).filter(row => row.name && Array.isArray(row.position)));
+    });
+    geo.load("pilotFacilities").then(r => {
+      if (active) setFacilities(r.data?.records ?? []);
+    });
+    return () => { active = false; };
+  }, []);
+  const hits = useMemo(() => {
+    const q = filters.search.trim().normalize().toLowerCase();
+    if (!q || !index) return [];
+    const matches = geo.searchLocations(index, q);
+    const exact = r => [r.name,r.nameBn].some(n => n?.normalize().toLowerCase() === q);
+    return matches.sort((a,b) => Number(exact(b))-Number(exact(a))).slice(0,6);
+  }, [filters.search, index]);
+  const graph = useMemo(() => roadAsset.status === "ready" && !data.routeRequest
+    ? buildRoadGraph(roadAsset.data.ways) : null, [roadAsset, data.routeRequest]);
+  const pilot = useMemo(() => graph && calculateRoute(graph, {
+    origin: [25.0714052,91.3992214], destination: [25.0749511,91.4109967],
+    algorithm: "astar", maxSnapDistanceKm: 0.01, blockedSegments: blocked ? ["583275402"] : []
+  }), [graph, blocked]);
+  const routeState = pilot ? { status: "ready", data: { primary: pilot, alternatives: [], scenarios: [] } } : integration.routing;
   const routeData =
     routeState.status === "ready" ? routeState.data : null;
   const routeLines = [];
@@ -455,7 +407,7 @@ export default function ReliefMap({
             className="quiet"
             onClick={() => {
               select("");
-              refit(fit + 1);
+              locate(null); refit(fit + 1);
             }}
           >
             Fit to area
@@ -471,8 +423,8 @@ export default function ReliefMap({
           <input
             type="search"
             value={filters.search}
-            placeholder="Village or organization"
-            onChange={(e) => set("search", e.target.value)}
+            placeholder="Village, organization or place"
+            onChange={(e) => {locate(null); set("search", e.target.value)}}
           />
         </label>
         {[
@@ -519,6 +471,18 @@ export default function ReliefMap({
             <p>Administrative boundaries unavailable: {boundaryAsset.reason}</p>
           )}
       </details>
+      {filters.search.trim() && <div className="filters" aria-label="Bangladesh places">
+        {hits.map(r => <button className="quiet" key={r.id} onClick={() => locate(r)}>
+          {r.name} · {r.adm2?.name || r.type}
+        </button>)}
+        {!hits.length && <span role="status">{!index ? "Loading places…" : index.length ? "No matching mapped place" : "Place index unavailable"}</span>}
+      </div>}
+      {target && <p role="status">{target.name} · OSM location only. Routing covers the Sunamganj pilot.
+        {geo.nearestFacilities(facilities,target.position,3).filter(f=>f.distanceKm<20).map(f=>
+          <span key={f.id}> · {f.name || f.type} ({f.distanceKm.toFixed(1)} km straight line, status unknown)</span>)}</p>}
+      {pilot && <div className="filters"><button className="quiet" onClick={()=>locate({position:[25.073,91.405],name:"Sunamganj pilot"})}>View pilot route</button>
+        <button aria-pressed={blocked} onClick={()=>block(!blocked)}>{blocked ? "Restore pilot road" : "Simulate pilot road closure"}</button>
+        <span>Sunamganj example · {pilot.status==="ok" ? pilot.totalDistanceKm.toFixed(2)+" km" : "No route"}</span></div>}
       <MapContainer
         center={[25.045, 91.48]}
         zoom={10}
@@ -528,7 +492,8 @@ export default function ReliefMap({
         scrollWheelZoom={full}
         className="map"
       >
-        <Viewport
+        {target && <CircleMarker center={target.position} radius={8}><Tooltip permanent>{target.name}</Tooltip></CircleMarker>}
+        <Viewport target={target}
           points={[
             ...entries.map((e) => position(e.item)).filter(Boolean),
             ...(enabled("OSM road pilot")
@@ -693,4 +658,92 @@ export default function ReliefMap({
       {active && <Details entry={active} plan={plan} />}
     </section>
   );
+}
+
+
+function mapEntries(data, filters, enabled) {
+  const typeMatch = (r) =>
+    filters.resource === "All" || r.type === filters.resource;
+  const entries = [];
+  for (const [kind, items] of [
+    ["Village", data.villages],
+    ["Organization", data.organizations],
+    ["Station", data.riverStations || []],
+  ]) {
+    for (const item of items) {
+      if (
+        !item.name
+          .toLowerCase()
+          .includes(filters.search.trim().toLowerCase()) ||
+        (filters.district !== "All" &&
+          (item.district || "Unspecified") !== filters.district)
+      )
+        continue;
+      const village = kind === "Village",
+        org = kind === "Organization";
+      const rows = (village ? data.needs : org ? data.inventory : []).filter(
+        (r) =>
+          r.owner === item.name &&
+          typeMatch(r) &&
+          (!village ||
+            filters.urgency === "All" ||
+            r.urgency === filters.urgency),
+      );
+      if (
+        village &&
+        (filters.urgency !== "All" || filters.resource !== "All") &&
+        !rows.length
+      )
+        continue;
+      if (org && filters.resource !== "All" && !rows.length) continue;
+      const state = village
+        ? Object.keys(states).find((s) =>
+            rows.some((r) => coverage(r) === s),
+          ) || "Unknown"
+        : org
+          ? "Organization"
+          : "Unknown";
+      const blocked =
+        village &&
+        item.roadStatus === "blocked" &&
+        enabled("Simulated road closures");
+      const closureLabel =
+        item.roadStatusVerified === true && item.roadStatusSource
+          ? "Reported closure"
+          : "Simulated closure · not verified";
+      const shortage =
+        rows.some((r) => coverage(r) === "Critical shortage") &&
+        enabled("Critical shortages");
+      const excess =
+        rows.some((r) => coverage(r) === "Excess allocation") &&
+        enabled("Excess allocations");
+      const supply =
+        org && rows.some((r) => r.qty > 0) && enabled("Resource availability");
+      const transport =
+        org &&
+        /boat|road|truck|both/i.test(item.transportType) &&
+        enabled("Transport providers");
+      if (!(
+        (village && (enabled("Villages") || shortage || excess || blocked)) ||
+        (org && (enabled("Relief organizations") || supply || transport)) ||
+        (kind === "Station" && enabled("River stations"))
+      ))
+        continue;
+      entries.push({
+        key: kind + ":" + item.name,
+        kind,
+        item,
+        rows,
+        state,
+        labels: [
+          blocked && closureLabel,
+          supply && "Available inventory",
+          transport && item.transportType,
+          shortage && "Critical shortage",
+          excess && "Excess allocation",
+        ].filter(Boolean),
+      });
+    }
+  }
+  return entries;
 }
