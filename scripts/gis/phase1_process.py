@@ -25,7 +25,24 @@ BOUNDS = (24.4, 25.3, 91.0, 92.5)  # minlat, maxlat, minlon, maxlon
 
 
 def read_json(path: Path):
-    return json.loads(path.read_text(encoding="utf-8-sig"))
+    value = json.loads(path.read_text(encoding="utf-8-sig"))
+    return repair_mojibake(value)
+
+
+def repair_mojibake(value):
+    """Repair UTF-8 text decoded once as Latin-1; leave normal text unchanged."""
+    if isinstance(value, str):
+        if any(token in value for token in ("à", "á", "â", "ã", "Ð", "Ñ")):
+            try:
+                repaired = value.encode("latin1").decode("utf-8")
+                if repaired != value:
+                    return repaired
+            except (UnicodeEncodeError, UnicodeDecodeError):
+                pass
+        return value
+    if isinstance(value, list): return [repair_mojibake(item) for item in value]
+    if isinstance(value, dict): return {key: repair_mojibake(item) for key, item in value.items()}
+    return value
 
 
 def write_json(path: Path, value):

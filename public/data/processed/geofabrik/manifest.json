@@ -1,0 +1,21 @@
+{
+  "generatedAt": "2026-12-31T10:31:37Z",
+  "source": {
+    "name": "Geofabrik/OpenStreetMap",
+    "url": "https://download.geofabrik.de/asia/bangladesh.html",
+    "license": "OpenStreetMap ODbL",
+    "archive": "data\\raw\\geo\\bangladesh-latest-free.shp.zip"
+  },
+  "crs": "EPSG:4326",
+  "archiveBytes": 1024414261,
+  "layerFeatureCounts": {
+    "places": 5462,
+    "pois": 48509,
+    "roads": 601381,
+    "waterways": 38731,
+    "transport": 4474
+  },
+  "nationalLocationRecords": 12693,
+  "processingSeconds": 1.303,
+  "roads": "inspected only; existing roads-pilot graph is reused"
+}
